@@ -283,7 +283,7 @@ describe("Home", () => {
     renderHome();
 
     await userEvent.click(await screen.findByRole("button", { name: "Pick a date for Renew passport" }));
-    await userEvent.click(screen.getByRole("button", { name: "Remove date" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
 
     expect(vi.mocked(tasksApi.update).mock.lastCall?.[0]).toMatchObject({ id: "o", startsAt: null });
   });
