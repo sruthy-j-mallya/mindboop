@@ -1,62 +1,35 @@
 import { useState } from "react";
 
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { cn } from "cn";
 import { Plus } from "lucide-react";
-import { toast } from "sonner";
 
-import type { ApiError } from "@/apis/axios";
 import ListSkeleton from "@/components/commons/ListSkeleton";
 import { Button } from "@/components/ui/button";
-import { useMoveRoutine, useRoutines } from "@/hooks/reactQuery/useRoutinesApi";
-import useDroppedOrder from "@/hooks/useDroppedOrder";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRoutines } from "@/hooks/reactQuery/useRoutinesApi";
 
 import NewRoutineDialog from "../RoutineDialog/New";
-import RoutineRow from "./RoutineRow";
-import Suggestions from "./Suggestions";
-import { ROUTINE_ANNOUNCEMENTS } from "./utils";
+import ActiveList from "./ActiveList";
+import ArchivedList from "./ArchivedList";
+import { DEFAULT_ROUTINE_TAB, ROUTINE_TABS, type RoutineTab } from "./constants";
 
 type RoutineListProps = { className?: string };
 
-// Every routine, in the order the user drags them into (a new one goes last), with the ideas to start with until
-// there's one.
+// Every routine, in two tabs: the active ones (shown first) in the order the user drags them into, and the archived ones.
 const RoutineList = ({ className }: RoutineListProps) => {
-  const { data: fetchedRoutines = [], isPending, error } = useRoutines();
-  const { mutate: moveRoutine } = useMoveRoutine();
+  const { data: routines = [], isPending, error } = useRoutines();
   const [showNewDialog, setShowNewDialog] = useState(false);
-  const [routines, showMove] = useDroppedOrder(fetchedRoutines);
+  const [tab, setTab] = useState<RoutineTab>(DEFAULT_ROUTINE_TAB);
   // Read once per render, so "Today" and "Yesterday" agree across rows.
   const now = new Date();
 
-  const handleAdd = () => setShowNewDialog(true);
-  const handleNewDialogClose = () => setShowNewDialog(false);
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const handleMoveError = (moveError: ApiError) => toast.error(moveError.message);
-
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-
-    const id = String(active.id);
-    const position = routines.findIndex((routine) => routine.id === over.id);
-    if (position === -1) return;
-
-    showMove(id, position);
-    moveRoutine({ id, position }, { onError: handleMoveError });
+  // A new routine is active, so its tab shows.
+  const handleAdd = () => {
+    setTab(ROUTINE_TABS.ACTIVE);
+    setShowNewDialog(true);
   };
+  const handleNewDialogClose = () => setShowNewDialog(false);
+  const handleTabChange = (value: string) => setTab(value as RoutineTab);
 
   return (
     <section aria-labelledby="routines-heading" className={cn("flex flex-col gap-4 p-4", className)}>
@@ -80,25 +53,23 @@ const RoutineList = ({ className }: RoutineListProps) => {
           {error.message}
         </p>
       )}
-      {isPending && <ListSkeleton className="px-2" />}
-      {!isPending && routines.length > 0 && (
-        <DndContext
-          accessibility={{ announcements: ROUTINE_ANNOUNCEMENTS }}
-          collisionDetection={closestCenter}
-          modifiers={[restrictToVerticalAxis]}
-          sensors={sensors}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext items={routines} strategy={verticalListSortingStrategy}>
-            <ul aria-label="Routines" className="grid gap-0.5">
-              {routines.map((routine) => (
-                <RoutineRow key={routine.id} now={now} routine={routine} />
-              ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
-      )}
-      {!isPending && !error && routines.length === 0 && <Suggestions />}
+      <Tabs value={tab} onValueChange={handleTabChange}>
+        <TabsList className="mx-2">
+          <TabsTrigger value={ROUTINE_TABS.ACTIVE}>Active</TabsTrigger>
+          <TabsTrigger value={ROUTINE_TABS.ARCHIVED}>Archived</TabsTrigger>
+        </TabsList>
+        {isPending && <ListSkeleton className="px-2 pt-2" />}
+        {!isPending && !error && (
+          <>
+            <TabsContent className="pt-2" value={ROUTINE_TABS.ACTIVE}>
+              <ActiveList now={now} routines={routines} />
+            </TabsContent>
+            <TabsContent className="pt-2" value={ROUTINE_TABS.ARCHIVED}>
+              <ArchivedList now={now} routines={routines} />
+            </TabsContent>
+          </>
+        )}
+      </Tabs>
       {showNewDialog && <NewRoutineDialog onClose={handleNewDialogClose} />}
     </section>
   );

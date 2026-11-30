@@ -5,25 +5,27 @@ import { Check } from "lucide-react";
 import type { MonthDay } from "./types";
 import { describeDay } from "./utils";
 
-type DayCellProps = { day: MonthDay; onSelect: (date: Date) => void };
+type DayCellProps = { day: MonthDay; isDisabled?: boolean; onSelect: (date: Date) => void };
 
-// A day of the month grid. Picking one logs time on it, so a day still to come can't be picked.
-const DayCell = ({ day, onSelect }: DayCellProps) => {
+// A day of the month grid. Picking one logs time on it, so a day still to come can't be picked, and no day can when the
+// grid is only for looking (`isDisabled`).
+const DayCell = ({ day, isDisabled = false, onSelect }: DayCellProps) => {
   const { date, minutes, isInMonth, isToday, isFuture } = day;
   const isDone = minutes > 0;
   const label = describeDay(date, minutes);
+  const isPickable = !isFuture && !isDisabled;
 
   const handleClick = () => onSelect(date);
 
   return (
     <button
-      aria-label={isFuture ? label : `Log time on ${label}`}
+      aria-label={isPickable ? `Log time on ${label}` : label}
       className={cn(
         "group flex flex-col items-center gap-0.5 justify-self-center rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        !isFuture && "cursor-pointer",
+        isPickable && "cursor-pointer",
         (!isInMonth || isFuture) && "opacity-40",
       )}
-      disabled={isFuture}
+      disabled={!isPickable}
       title={label}
       type="button"
       onClick={handleClick}

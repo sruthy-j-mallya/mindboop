@@ -102,4 +102,19 @@ class RoutineTest < ActiveSupport::TestCase
     assert_equal [ third, @routine ], @routine.user.routines.kept.in_position_order.to_a
     assert_equal 1, deleted.reload.position
   end
+
+  def test_that_archiving_keeps_the_first_date_and_unarchiving_clears_it
+    archived = create(:routine, :archived)
+    archived_at = archived.archived_at
+
+    archived.archive!
+    @routine.archive!
+
+    assert_equal archived_at, archived.reload.archived_at
+    assert_equal [ @routine, archived ].sort_by(&:id), Routine.archived.sort_by(&:id)
+
+    @routine.unarchive!
+
+    assert_equal [ @routine ], Routine.active.to_a
+  end
 end

@@ -40,11 +40,12 @@ module Api
         Task.kept.find(params[:task_id])
       end
 
-      # Another user's routine reads as unknown (404), so an id gives nothing away.
+      # Another user's routine reads as unknown (404), so an id gives nothing away. So does an archived one: it takes no
+      # new sessions until it's brought back.
       def routine
         return if params[:routine_id].blank?
 
-        Current.user.routines.kept.find(params[:routine_id])
+        Current.user.routines.kept.active.find(params[:routine_id])
       end
 
       # Only a manual log takes its times and title from the client; a timer or stopwatch starts now.

@@ -32,8 +32,8 @@ class Api::RoutinesControllerTest < ActionDispatch::IntegrationTest
     routines = response.parsed_body["routines"]
     assert_equal [ newer.id, @routine.id ], routines.pluck("id")
     assert_equal %w[
-      id title emoji color sound duration_minutes reminder_time reminder_days steps sessions_count total_seconds
-      last_done_at created_at updated_at
+      id title emoji color sound duration_minutes reminder_time reminder_days archived_at steps sessions_count
+      total_seconds last_done_at created_at updated_at
     ].sort, routines.second.keys.sort
     assert_equal [ { "id" => first_step.id, "title" => first_step.title }, { "id" => second_step.id, "title" => second_step.title } ],
       routines.second["steps"]

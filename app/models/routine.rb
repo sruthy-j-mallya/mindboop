@@ -13,6 +13,10 @@ class Routine < ApplicationRecord
   REMINDER_TIME_FORMAT = /\A([01]\d|2[0-3]):[0-5]\d\z/
   WEEKDAYS = (0..6)
 
+  # Archived routines are put away: listed apart, with no reminders and no new sessions, until brought back.
+  scope :active, -> { where(archived_at: nil) }
+  scope :archived, -> { where.not(archived_at: nil) }
+
   # Adds `sessions_count`, `total_seconds` and `last_done_at`, counting only finished, undeleted sessions.
   scope :with_stats, -> {
     left_outer_joins(:finished_time_logs).group(:id).select(
@@ -46,6 +50,19 @@ class Routine < ApplicationRecord
 
   # Without a time there's no reminder, so no days are kept either.
   before_validation :clear_reminder_days, unless: :reminder_time?
+
+  def archived?
+    archived_at?
+  end
+
+  # Archiving again keeps the first date.
+  def archive!
+    update!(archived_at: Time.current) unless archived?
+  end
+
+  def unarchive!
+    update!(archived_at: nil)
+  end
 
   private
     def clear_reminder_days

@@ -125,6 +125,17 @@ class Api::TimeLogsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  def test_that_create_returns_404_for_an_archived_routine
+    sign_in @user
+
+    assert_no_difference "TimeLog.count" do
+      post api_time_logs_path, params: { routine_id: create(:routine, :archived, user: @user).id, mode: "timer" },
+        as: :json
+    end
+
+    assert_response :not_found
+  end
+
   def test_that_destroy_soft_deletes_the_time_log
     sign_in @user
 
@@ -281,6 +292,19 @@ class Api::TimeLogsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference "TimeLog.count" do
       post api_time_logs_path, params: {
         mode: "manual", routine_id: create(:routine).id, started_at: 2.hours.ago, completed_at: 1.hour.ago
+      }, as: :json
+    end
+
+    assert_response :not_found
+  end
+
+  def test_that_a_session_cannot_be_logged_on_an_archived_routine
+    sign_in @user
+
+    assert_no_difference "TimeLog.count" do
+      post api_time_logs_path, params: {
+        mode: "manual", routine_id: create(:routine, :archived, user: @user).id, started_at: 2.hours.ago,
+        completed_at: 1.hour.ago
       }, as: :json
     end
 

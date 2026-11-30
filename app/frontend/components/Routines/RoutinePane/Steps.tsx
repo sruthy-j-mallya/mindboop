@@ -9,7 +9,7 @@ import type { Draft } from "@/components/commons/Steps/types";
 type StepsProps = { routine: Routine };
 
 // The routine's checklist, edited in place. The steps are ticked off on the Timer, fresh for each session. Rendered
-// with `key={routine.id}`, so an open step row doesn't carry over to the next routine picked.
+// with a key per routine, so an open step row doesn't carry over to the next routine picked.
 const Steps = ({ routine }: StepsProps) => {
   const [draft, setDraft] = useState<Draft | null>(null);
   const hasSteps = routine.steps.length > 0;

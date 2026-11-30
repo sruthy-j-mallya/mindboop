@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,13 +13,15 @@ import {
 type EditDeleteMenuProps = {
   name: string;
   className?: string;
+  // More items, between Edit and Delete.
+  children?: ReactNode;
   onEdit: () => void;
   onDelete: () => void;
 };
 
-// A row's Edit and Delete, as its right-click menu has. With a mouse it shows while the row (a `group`) is hovered or
+// A row's Edit and Delete (and any `children` between them), as its right-click menu has. With a mouse it shows while the row (a `group`) is hovered or
 // has focus; touch screens can't hover, so it always shows there.
-const EditDeleteMenu = ({ name, className, onEdit, onDelete }: EditDeleteMenuProps) => (
+const EditDeleteMenu = ({ name, className, children, onEdit, onDelete }: EditDeleteMenuProps) => (
   <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild>
       <Button
@@ -39,6 +42,7 @@ const EditDeleteMenu = ({ name, className, onEdit, onDelete }: EditDeleteMenuPro
         <Pencil />
         Edit
       </DropdownMenuItem>
+      {children}
       <DropdownMenuItem variant="destructive" onSelect={onDelete}>
         <Trash2 />
         Delete

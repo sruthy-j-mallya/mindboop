@@ -50,6 +50,8 @@ Every error response has one shape:
 | POST   | `/api/routines`                                            | Routine fields (see below)                                                                          | 201 `{ routine }`                   |
 | PATCH  | `/api/routines/:id`                                        | Routine fields and `position` (any)                                                                 | 200 `{ routine }`                   |
 | DELETE | `/api/routines/:id`                                        | –                                                                                                   | 204, soft delete                    |
+| POST   | `/api/routines/:routine_id/archive`                        | –                                                                                                   | 201 `{ routine }`, archives it      |
+| DELETE | `/api/routines/:routine_id/archive`                        | –                                                                                                   | 200 `{ routine }`, unarchives it    |
 | GET    | `/api/routines/:routine_id/time_logs`                      | `from`, `to` query params (ISO 8601)                                                                | 200 `{ time_logs }`                 |
 | POST   | `/api/routines/:routine_id/steps`                          | `title`, `position` (optional)                                                                      | 201 `{ routine }`                   |
 | PATCH  | `/api/routines/:routine_id/steps/:id`                      | `title`, `position` (any)                                                                           | 200 `{ routine }`                   |
@@ -190,10 +192,11 @@ the Inbox.
 ## Routines
 
 Routines are timers a user starts again and again (a shower, meditation, folding clothes). `GET /api/routines` lists the
-signed-in user's undeleted routines in the order they set (a new one goes last), unpaged, as `{ routines }`. Another user's routine gets a 403, and a
+signed-in user's undeleted routines, archived ones included, in the order they set (a new one goes last), unpaged, as
+`{ routines }`. Another user's routine gets a 403, and a
 deleted or unknown one a 404.
 
-Each `routine` is `{ id, title, emoji, color, sound, duration_minutes, reminder_time, reminder_days, steps,
+Each `routine` is `{ id, title, emoji, color, sound, duration_minutes, reminder_time, reminder_days, archived_at, steps,
 sessions_count, total_seconds, last_done_at, created_at, updated_at }` (`app/views/api/routines/_routine.json.jbuilder`).
 
 - `title` is required, up to 60 characters, with runs of spaces squished.
@@ -205,11 +208,18 @@ sessions_count, total_seconds, last_done_at, created_at, updated_at }` (`app/vie
   Reminders are shown by the client while the app is open.
 - `steps` is the routine's checklist, `[{ id, title }]` in order. It's read-only here; see Routine steps.
 - `sessions_count`, `total_seconds` and `last_done_at` count the routine's finished, undeleted sessions. They're read-only.
-- `position` (update only, write-only) is the index the routine lands on among the user's undeleted routines (0 first);
-  an index past the end puts it last. Anything but a whole number of 0 or more gets a 422 and nothing is saved.
+- `archived_at` is when the routine was archived, or `null`. It's read-only here; see below.
+- `position` (update only, write-only) is the index the routine lands on among the user's undeleted routines, archived
+  ones included (0 first); an index past the end puts it last. Anything but a whole number of 0 or more gets a 422 and nothing is saved.
 
 Anything else gets a 422. `DELETE /api/routines/:id` soft deletes the routine; its sessions stay, and keep its title on the
 Calendar.
+
+`POST /api/routines/:routine_id/archive` archives a routine and `DELETE` on the same path brings it back; both answer with
+the routine as `{ routine }`. Archiving an archived routine keeps its first `archived_at`. An archived routine keeps its
+place, steps, reminder settings and sessions, but takes no new session, started or logged (a 404, as for a deleted
+one); the client skips its reminders. Each needs permission to update the routine: another user's gets a 403, and a
+deleted or unknown one a 404.
 
 `GET /api/routines/:routine_id/time_logs?from=…&to=…` lists the routine's finished, undeleted sessions that started in
 that range (up to 400 days), oldest first, as `{ time_logs }` in the time log shape. A missing or bad range gets a 422.
@@ -319,7 +329,7 @@ set. Every response is `{ parking_lot_item }`: the item, or `null` when none is 
 
 A time log belongs to a user, and usually to one of their tasks. A `manual` log (time logged afterwards from the
 Calendar) can go without a task; it then has a `title` of its own. So can a session on a routine: send `routine_id`
-instead of `task_id` (another user's or a deleted routine gets a 404). Its `timer_preset` defaults to the routine's
+instead of `task_id` (another user's, a deleted or an archived routine gets a 404). Its `timer_preset` defaults to the routine's
 `duration_minutes`. Completing it only logs the time, and bailing out of it leaves no breadcrumb. Time logs include
 `routine_id` and `routine_title`. Another user's time log gets a 403. A deleted or
 unknown time log gets a 404. A time log whose task was deleted is still listed, moved and deleted like any other, but
