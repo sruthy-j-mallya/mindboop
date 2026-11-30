@@ -158,3 +158,41 @@ test("build a routine's checklist, tick it off on the Timer, and start fresh nex
   await expect(page.getByRole("checkbox", { name: "Wash hair" })).not.toBeChecked();
   await expect(page.getByText("0 of 2 done")).toBeVisible();
 });
+
+test("archive a routine, keep ordering the rest, then bring it back", async ({ page }) => {
+  await signUp(page);
+
+  await page.getByRole("link", { name: "Routines" }).click();
+  for (const name of [/Shower/, /Meditation/, /Reading/]) await page.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Add 3 routines" }).click();
+  const list = page.getByRole("list", { name: "Routines" });
+  const routineLink = (name: string) => list.getByRole("link").filter({ hasText: name });
+  const expectOrder = (names: string[]) => expect(list.getByRole("link")).toContainText(names);
+  await expectOrder(["Shower", "Meditation", "Reading"]);
+
+  await routineLink("Meditation").hover();
+  await page.getByRole("button", { name: "Options for Meditation" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(page.getByText("Archived “Meditation”")).toBeVisible();
+  await expectOrder(["Shower", "Reading"]);
+
+  // The archived routine still sits between them on the server, so the move must land Reading first all the same.
+  await routineLink("Reading").hover();
+  const dragged = page.waitForResponse((response) => response.request().method() === "PATCH");
+  await drag(page, list.getByRole("button", { name: "Reorder Reading" }), routineLink("Shower"));
+  expect((await dragged).ok()).toBe(true);
+  await page.reload();
+  await expectOrder(["Reading", "Shower"]);
+
+  await page.getByRole("tab", { name: "Archived" }).click();
+  const archived = page.getByRole("list", { name: "Archived routines" });
+  await expect(archived.getByRole("link")).toContainText(["Meditation"]);
+  await archived.getByRole("link", { name: /Meditation/ }).click();
+  await expect(page.getByText(/^Archived\. It keeps its history/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Unarchive" }).click();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Active" }).click();
+  await expectOrder(["Reading", "Shower", "Meditation"]);
+});

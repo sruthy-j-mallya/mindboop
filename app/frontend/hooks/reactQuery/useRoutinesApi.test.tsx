@@ -19,6 +19,7 @@ const buildRoutine = (id: string): Routine => ({
   durationMinutes: 10,
   reminderTime: null,
   reminderDays: [],
+  archivedAt: null,
   steps: [],
   sessionsCount: 0,
   totalSeconds: 0,

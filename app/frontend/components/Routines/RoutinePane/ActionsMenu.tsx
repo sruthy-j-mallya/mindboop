@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Ellipsis, Pencil, Trash2 } from "lucide-react";
 
 import type { Routine } from "@/apis/types";
 import { Button } from "@/components/ui/button";
@@ -13,18 +13,22 @@ import {
 
 import DeleteRoutineDialog from "../RoutineDialog/Delete";
 import EditRoutineDialog from "../RoutineDialog/Edit";
+import useRoutineArchiving from "../useRoutineArchiving";
 
 type ActionsMenuProps = { routine: Routine };
 
-// Edit and Delete, behind one button. Deleting asks first.
+// Edit, Archive (or Unarchive) and Delete, behind one button. Deleting asks first.
 const ActionsMenu = ({ routine }: ActionsMenuProps) => {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const { archive, unarchive } = useRoutineArchiving();
+  const isArchived = !!routine.archivedAt;
 
   const handleEdit = () => setShowEditDialog(true);
   const handleEditDialogClose = () => setShowEditDialog(false);
   const handleDelete = () => setShowDeleteDialog(true);
   const handleDeleteDialogClose = () => setShowDeleteDialog(false);
+  const handleArchiveToggle = () => (isArchived ? unarchive(routine) : archive(routine));
 
   return (
     <>
@@ -44,6 +48,10 @@ const ActionsMenu = ({ routine }: ActionsMenuProps) => {
           <DropdownMenuItem onSelect={handleEdit}>
             <Pencil />
             Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={handleArchiveToggle}>
+            {isArchived ? <ArchiveRestore /> : <Archive />}
+            {isArchived ? "Unarchive" : "Archive"}
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={handleDelete}>
             <Trash2 />
