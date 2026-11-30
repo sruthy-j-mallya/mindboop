@@ -54,12 +54,13 @@ export const getNextAlarmChange = (endsAt: string, currentTime: number) => {
   return phase === ALARM_PHASES.RINGING ? Date.parse(endsAt) + ALARM_RING_DURATION : null;
 };
 
-// A reminder is due on one of its days, from its time until the grace period runs out, in the browser's time zone.
+// A reminder is due on one of its days, from its time until the grace period runs out, in the browser's time zone. An
+// archived routine keeps its reminder settings for when it's back, but doesn't remind.
 export const isReminderDue = (
-  { reminderTime, reminderDays }: Pick<Routine, "reminderTime" | "reminderDays">,
+  { reminderTime, reminderDays, archivedAt }: Pick<Routine, "reminderTime" | "reminderDays" | "archivedAt">,
   now: Date,
 ) => {
-  if (!reminderTime || !reminderDays.includes(now.getDay())) return false;
+  if (archivedAt || !reminderTime || !reminderDays.includes(now.getDay())) return false;
 
   const [hours, minutes] = reminderTime.split(":").map(Number);
   const dueAt = new Date(now);

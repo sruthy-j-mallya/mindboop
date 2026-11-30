@@ -14,10 +14,12 @@ import DayCell from "./DayCell";
 import LogTimeDialog from "./LogTimeDialog";
 import { describeDaysDone, getMonthDays, getMonthRange } from "./utils";
 
-type MonthActivityProps = { routine: Pick<Routine, "id" | "title" | "color" | "durationMinutes"> };
+type MonthActivityProps = {
+  routine: Pick<Routine, "id" | "title" | "color" | "durationMinutes" | "archivedAt">;
+};
 
 // A month of days, the ones the routine was done on filled in its colour. The rest stay plain: a day without it isn't a
-// mark against anyone. Picking a day up to today logs time on it by hand.
+// mark against anyone. Picking a day up to today logs time on it by hand, unless the routine is archived.
 const MonthActivity = ({ routine }: MonthActivityProps) => {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [loggingDate, setLoggingDate] = useState<Date | null>(null);
@@ -82,7 +84,7 @@ const MonthActivity = ({ routine }: MonthActivityProps) => {
           </span>
         ))}
         {days.map((day) => (
-          <DayCell key={day.key} day={day} onSelect={setLoggingDate} />
+          <DayCell key={day.key} day={day} isDisabled={!!routine.archivedAt} onSelect={setLoggingDate} />
         ))}
       </div>
       {loggingDate && <LogTimeDialog date={loggingDate} routine={routine} onClose={handleLogTimeClose} />}

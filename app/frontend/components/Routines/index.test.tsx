@@ -2,10 +2,12 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { format, set, startOfMonth, subMonths } from "date-fns";
 import { generatePath, Route, Routes, useLocation } from "react-router";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/apis/axios";
 import currentTimeLogsApi from "@/apis/current_time_logs";
+import routineArchivesApi from "@/apis/routine_archives";
 import routineStepsApi from "@/apis/routine_steps";
 import routineTimeLogsApi from "@/apis/routine_time_logs";
 import routinesApi from "@/apis/routines";
@@ -14,6 +16,7 @@ import type { Routine, TimeLog } from "@/apis/types";
 import Routines from "@/components/Routines";
 import NoRoutineSelected from "@/components/Routines/NoRoutineSelected";
 import RoutinePane from "@/components/Routines/RoutinePane";
+import { Toaster } from "@/components/ui/sonner";
 import routes from "@/routes";
 import { renderWithProviders } from "@/test/utils";
 
@@ -28,6 +31,7 @@ const buildRoutine = (overrides: Partial<Routine> = {}): Routine => ({
   durationMinutes: 10,
   reminderTime: null,
   reminderDays: [],
+  archivedAt: null,
   steps: [],
   sessionsCount: 0,
   totalSeconds: 0,
@@ -56,6 +60,7 @@ const renderRoutines = (routines: Routine[], initialPath: string = routes.routin
         <Route element={<p>Timer page</p>} path={routes.timer} />
       </Routes>
       <CurrentPath />
+      <Toaster />
     </>,
     undefined,
     initialPath,
@@ -69,6 +74,8 @@ describe("Routines", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    // Sonner keeps its toasts in module state and replays the active ones to each new Toaster.
+    toast.dismiss();
   });
 
   it("offers ideas to start with until there's a routine, adding the ones picked in one go, in order", async () => {
@@ -382,5 +389,95 @@ describe("Routines", () => {
     await userEvent.keyboard("{Enter}");
 
     await waitFor(() => expect(destroy).toHaveBeenCalledWith(routine.id, expect.anything()));
+  });
+
+  it("shows the active routines by default, and the archived ones, latest first, in their own tab", async () => {
+    renderRoutines([
+      buildRoutine(),
+      buildRoutine({ title: "Old run", archivedAt: "2026-11-01T10:00:00.000Z" }),
+      buildRoutine({ title: "Journaling", archivedAt: "2026-11-20T10:00:00.000Z" }),
+    ]);
+
+    const active = await screen.findByRole("list", { name: "Routines" });
+    expect(screen.getByRole("tab", { name: "Active" })).toHaveAttribute("aria-selected", "true");
+    expect(within(active).getAllByRole("listitem")).toHaveLength(1);
+    expect(active).toHaveTextContent("Meditation");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Archived" }));
+
+    const archived = await screen.findByRole("list", { name: "Archived routines" });
+    const [journaling, oldRun] = within(archived).getAllByRole("listitem");
+    expect(journaling).toHaveTextContent("Journaling");
+    expect(oldRun).toHaveTextContent("Old run");
+    expect(within(journaling).queryByRole("button", { name: /^Start/ })).not.toBeInTheDocument();
+    expect(within(journaling).queryByRole("button", { name: /^Reorder/ })).not.toBeInTheDocument();
+  });
+
+  it("says where archived routines are when every routine is archived", async () => {
+    renderRoutines([buildRoutine({ archivedAt: CREATED_AT })]);
+
+    expect(await screen.findByText(/bring one back from Archived/)).toBeInTheDocument();
+    expect(screen.queryByText("Ideas to start with")).not.toBeInTheDocument();
+  });
+
+  it("archives a routine from its row's menu, moving it to Archived, with a way to undo it", async () => {
+    const routine = buildRoutine();
+    const archived = { ...routine, archivedAt: new Date().toISOString() };
+    const create = vi.spyOn(routineArchivesApi, "create").mockResolvedValue({ routine: archived });
+    const destroy = vi.spyOn(routineArchivesApi, "destroy").mockResolvedValue({ routine });
+    renderRoutines([routine, buildRoutine({ title: "Shower" })]);
+
+    const row = (await screen.findByRole("link", { name: /Meditation/ })).closest("li")!;
+    await userEvent.click(within(row).getByRole("button", { name: "Options for Meditation" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Archive" }));
+
+    expect(create).toHaveBeenCalledWith(routine.id, expect.anything());
+    expect(await screen.findByText("Archived “Meditation”")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("list", { name: "Routines" })).not.toHaveTextContent("Meditation"),
+    );
+    await userEvent.click(screen.getByRole("tab", { name: "Archived" }));
+    expect(await screen.findByRole("list", { name: "Archived routines" })).toHaveTextContent("Meditation");
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(destroy).toHaveBeenCalledWith(routine.id, expect.anything()));
+  });
+
+  it("brings an archived routine back from its right-click menu", async () => {
+    const routine = buildRoutine({ archivedAt: CREATED_AT });
+    const destroy = vi
+      .spyOn(routineArchivesApi, "destroy")
+      .mockResolvedValue({ routine: { ...routine, archivedAt: null } });
+    renderRoutines([routine]);
+
+    await userEvent.click(await screen.findByRole("tab", { name: "Archived" }));
+    const row = (await screen.findByRole("link", { name: /Meditation/ })).closest("li")!;
+    fireEvent.contextMenu(row);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Unarchive" }));
+
+    expect(destroy).toHaveBeenCalledWith(routine.id, expect.anything());
+    expect(await screen.findByText("“Meditation” is back with your routines")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Active" }));
+    expect(await screen.findByRole("list", { name: "Routines" })).toHaveTextContent("Meditation");
+  });
+
+  it("shows an archived routine's pane without Start or logging, and brings it back from there", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 10, 25, 18) });
+    const routine = buildRoutine({ archivedAt: CREATED_AT });
+    const destroy = vi
+      .spyOn(routineArchivesApi, "destroy")
+      .mockResolvedValue({ routine: { ...routine, archivedAt: null } });
+    renderRoutines([routine], routinePath(routine.id));
+
+    expect(await screen.findByText(/^Archived\. It keeps its history/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wednesday, 25 November" })).toBeDisabled();
+    vi.useRealTimers();
+
+    await userEvent.click(screen.getByRole("button", { name: "Unarchive" }));
+
+    expect(destroy).toHaveBeenCalledWith(routine.id, expect.anything());
+    expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
   });
 });

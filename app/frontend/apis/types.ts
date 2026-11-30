@@ -323,6 +323,7 @@ export type RoutineStep = { id: string; title: string };
 
 // A timer started again and again (a shower, meditation). `reminderTime` ("HH:MM", local time) and `reminderDays`
 // (0 = Sunday … 6) set an optional reminder. `steps` is its checklist, in order. The stats count its finished sessions.
+// An archived one (`archivedAt` set) is put away: no reminders and no new sessions until it's brought back.
 export type Routine = {
   id: string;
   title: string;
@@ -332,6 +333,7 @@ export type Routine = {
   durationMinutes: number;
   reminderTime: string | null;
   reminderDays: number[];
+  archivedAt: string | null;
   steps: RoutineStep[];
   sessionsCount: number;
   totalSeconds: number;

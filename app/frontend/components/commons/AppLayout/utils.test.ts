@@ -6,7 +6,7 @@ import { findBottomBarPath, isReminderDue, isSidebarOpen, saveSidebarOpen } from
 const at = (hours: number, minutes: number) => new Date(2026, 10, 19, hours, minutes);
 
 describe("isReminderDue", () => {
-  const reminder = { reminderTime: "08:30", reminderDays: [4] };
+  const reminder = { reminderTime: "08:30", reminderDays: [4], archivedAt: null };
 
   it("is due from its time until the grace period ends, on its days", () => {
     expect(isReminderDue(reminder, at(8, 29))).toBe(false);
@@ -17,7 +17,11 @@ describe("isReminderDue", () => {
 
   it("isn't due on other days, or without a time", () => {
     expect(isReminderDue({ ...reminder, reminderDays: [1, 5] }, at(8, 45))).toBe(false);
-    expect(isReminderDue({ reminderTime: null, reminderDays: [] }, at(8, 45))).toBe(false);
+    expect(isReminderDue({ ...reminder, reminderTime: null, reminderDays: [] }, at(8, 45))).toBe(false);
+  });
+
+  it("isn't due while the routine is archived", () => {
+    expect(isReminderDue({ ...reminder, archivedAt: "2026-11-18T10:00:00.000Z" }, at(8, 45))).toBe(false);
   });
 });
 

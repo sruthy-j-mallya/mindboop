@@ -1,4 +1,4 @@
-import { Bell, ChevronLeft } from "lucide-react";
+import { Archive, Bell, ChevronLeft } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router";
 
 import { SOUNDS } from "@/components/commons/Ambience/constants";
@@ -10,6 +10,7 @@ import routes from "@/routes";
 import { formatMinutes } from "@/utils";
 
 import StartRoutineButton from "../StartRoutineButton";
+import useRoutineArchiving from "../useRoutineArchiving";
 import { describeReminder, formatLastDone, formatTotalTime } from "../utils";
 import ActionsMenu from "./ActionsMenu";
 import MonthActivity from "./MonthActivity";
@@ -21,6 +22,7 @@ const RoutinePane = () => {
   const { routineId } = useParams();
   const { data: routines, isPending } = useRoutines();
   const { timeFormat } = useDatePreferences();
+  const { unarchive } = useRoutineArchiving();
   const routine = routines?.find(({ id }) => id === routineId);
 
   if (isPending) return null;
@@ -28,9 +30,12 @@ const RoutinePane = () => {
   // Deleted, or never there.
   if (!routine) return <Navigate replace to={routes.routines.index} />;
 
-  const { title, color, emoji, durationMinutes, sound, sessionsCount, totalSeconds, lastDoneAt } = routine;
+  const { title, color, emoji, durationMinutes, sound, sessionsCount, totalSeconds, lastDoneAt, archivedAt } =
+    routine;
   const soundLabel = SOUNDS.find(({ id }) => id === sound)?.label;
   const reminder = describeReminder(routine, timeFormat);
+
+  const handleUnarchive = () => unarchive(routine);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
@@ -48,7 +53,7 @@ const RoutinePane = () => {
             {formatMinutes(durationMinutes)}
             {sound !== "none" && soundLabel && ` · ${soundLabel}`}
           </p>
-          {reminder && (
+          {reminder && !archivedAt && (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Bell className="size-3.5" />
               {reminder}
@@ -56,11 +61,24 @@ const RoutinePane = () => {
           )}
         </div>
         <div className="flex items-center gap-1">
-          <StartRoutineButton hasLabel routine={routine} />
+          {!archivedAt && <StartRoutineButton hasLabel routine={routine} />}
           <ActionsMenu routine={routine} />
         </div>
       </header>
-      <Steps key={routine.id} routine={routine} />
+      {archivedAt && (
+        <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3 text-sm">
+          <Archive className="size-4 shrink-0 text-muted-foreground" />
+          <p className="flex-1 text-muted-foreground">
+            Archived. It keeps its history, but won’t remind you or start until you bring it back.
+          </p>
+          <Button size="sm" type="button" variant="outline" onClick={handleUnarchive}>
+            Unarchive
+          </Button>
+        </div>
+      )}
+      {/* Keyed by routine, so their state starts afresh for the next one picked. Siblings need distinct keys: with the
+          same one, React can leave stale copies behind when the slots around them change. */}
+      <Steps key={`steps-${routine.id}`} routine={routine} />
       <p className="text-sm text-muted-foreground">
         {sessionsCount === 0
           ? "Not started yet. Whenever you’re ready, it’s one click away."
@@ -71,7 +89,7 @@ const RoutinePane = () => {
         <StatTile label="Time given" value={formatTotalTime(totalSeconds)} />
         <StatTile label="Last time" value={lastDoneAt ? formatLastDone(lastDoneAt, new Date()) : "Not yet"} />
       </dl>
-      <MonthActivity key={routine.id} routine={routine} />
+      <MonthActivity key={`activity-${routine.id}`} routine={routine} />
     </div>
   );
 };

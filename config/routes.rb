@@ -14,6 +14,7 @@ Rails.application.routes.draw do
     resources :routines, only: %i[ index create update destroy ] do
       resources :time_logs, only: :index, controller: "routine_time_logs"
       resources :steps, only: %i[ create update destroy ], controller: "routine_steps"
+      resource :archive, only: %i[ create destroy ], controller: "routine_archives"
     end
     resource :onboarding, only: :show
     resources :quick_starts, only: :create
