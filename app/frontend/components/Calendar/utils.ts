@@ -18,6 +18,7 @@ import {
   startOfMonth,
   startOfWeek,
   startOfYear,
+  subDays,
   subHours,
   subMilliseconds,
 } from "date-fns";
@@ -37,6 +38,7 @@ import {
   formatTimeRange,
   getEarliestTaskStart,
 } from "@/utils/dateTime";
+import { getOccurrences } from "@/utils/recurrence";
 import { readStorage } from "@/utils/storage";
 
 import {
@@ -278,8 +280,47 @@ const toTaskEvent = (task: Task): TaskEvent => ({
   kind: EVENT_KINDS.TASK,
   title: task.title,
   isEditable: true,
+  ...(task.recurrenceRule && task.startsAt && { occurrenceStart: task.startsAt }),
   task,
 });
+
+// The task as it would be at a later occurrence: its start there, and its end as far after it as now.
+const toOccurrence = (task: Task, start: Date): Task => {
+  const shift = start.getTime() - parseISO(task.startsAt ?? "").getTime();
+
+  return {
+    ...task,
+    startsAt: start.toISOString(),
+    endsAt: task.endsAt && new Date(parseISO(task.endsAt).getTime() + shift).toISOString(),
+  };
+};
+
+// A repeating task's later occurrences in `range` (the one due now is the task itself). They open the task like it,
+// but can't be dragged: moving the task moves only the one due now. Looks a day further back, so an occurrence that
+// started before the range and runs into it is drawn too.
+const toOccurrenceEvents = (task: Task, range: TimeRange): TaskEvent[] => {
+  const { recurrenceRule, recurrenceAnchorAt, startsAt, skippedOccurrences } = task;
+  if (!recurrenceRule || !recurrenceAnchorAt || !startsAt) return [];
+
+  const series = {
+    rule: recurrenceRule,
+    anchor: parseISO(recurrenceAnchorAt),
+    skipped: skippedOccurrences.map((skipped) => parseISO(skipped)),
+  };
+  const current = parseISO(startsAt);
+
+  return getOccurrences(series, max([current, subDays(range.start, 1)]), range.end)
+    .filter((start) => start > current)
+    .map((start) => {
+      const occurrence = toOccurrence(task, start);
+
+      return {
+        ...toTaskEvent(occurrence),
+        id: `${task.id}:${occurrence.startsAt}`,
+        isEditable: false,
+      };
+    });
+};
 
 // A running session reaches up to now. Only a manual log inside the last 24 hours can be moved: a timer or stopwatch
 // log records time the app measured.
@@ -299,17 +340,22 @@ const toTimeLogEvent = (timeLog: TimeLog, now: number): TimeLogEvent => {
   };
 };
 
-// Drawn time logs first, so tasks sit on top where they overlap. `movedTimes` holds where events were just dragged,
-// so they stay put until the refetched data agrees.
+// Drawn time logs first, so tasks sit on top where they overlap. A repeating task is drawn at each of its occurrences
+// in `range`. `movedTimes` holds where events were just dragged, so they stay put until the refetched data agrees.
 export const toCalendarEvents = (
   { tasks, timeLogs }: { tasks: Task[]; timeLogs: TimeLog[] },
   now: number,
   movedTimes: Record<string, EventTimes>,
-): CalendarEvent[] =>
-  [
+  range?: TimeRange,
+): CalendarEvent[] => {
+  const scheduledTasks = tasks.filter(({ startsAt }) => !!startsAt);
+
+  return [
     ...timeLogs.map((timeLog) => toTimeLogEvent(timeLog, now)),
-    ...tasks.filter(({ startsAt }) => !!startsAt).map(toTaskEvent),
+    ...scheduledTasks.map(toTaskEvent),
+    ...(range ? scheduledTasks.flatMap((task) => toOccurrenceEvents(task, range)) : []),
   ].map((event) => ({ ...event, ...movedTimes[event.id] }));
+};
 
 const toPercent = (part: number, whole: number) => (part / whole) * 100;
 

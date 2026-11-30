@@ -34,7 +34,19 @@ export const CLEARED_SCHEDULE: Omit<UpdateTaskPayload, "id"> = {
   isAllDay: false,
   startsAt: null,
   endsAt: null,
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
 };
+
+export const NO_DATES_ERROR = "This repeat has no dates from the start";
+
+// The days a repeat falls on, in the Date tab's calendar: a soft fill, under the picked start's solid one.
+export const OCCURRENCE_CLASS_NAME = "[&>button]:bg-primary/30 [&>button]:text-foreground";
+
+// A row under the tabs (Time, Repeat, how it ends): the whole row opens its options.
+export const ROW_CLASS_NAME =
+  "flex h-9 w-full items-center gap-2 rounded-md bg-muted/60 px-3 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-muted [&_svg]:size-4 [&_svg]:shrink-0";
 
 export const END_BEFORE_START_ERROR = "The end can't be before the start";
 

@@ -41,6 +41,13 @@ export type Task = {
   endsAt: string | null;
   // The area of life it's in; without one, it's in the Inbox.
   lifeAreaId: string | null;
+  // How it repeats (an RFC 5545 RRULE), read in `recurrenceTimeZone` from `recurrenceAnchorAt`. `startsAt` is the
+  // occurrence due now; completing it moves the task on to the next.
+  recurrenceRule: string | null;
+  recurrenceTimeZone: string | null;
+  recurrenceAnchorAt: string | null;
+  // The starts of the occurrences the user skipped.
+  skippedOccurrences: string[];
   createdAt: string;
   updatedAt: string;
   // When it was deleted; only a deleted task has it.
@@ -91,6 +98,9 @@ type TaskFields = Pick<Task, "title"> &
       | "startsAt"
       | "endsAt"
       | "lifeAreaId"
+      | "recurrenceRule"
+      | "recurrenceTimeZone"
+      | "recurrenceAnchorAt"
     >
   >;
 
@@ -99,6 +109,9 @@ export type ChecklistItemPayload = Pick<ChecklistItem, "title"> & Partial<Pick<C
 export type CreateTaskPayload = TaskFields & { checklistItemsAttributes?: ChecklistItemPayload[] };
 
 export type UpdateTaskPayload = Partial<TaskFields> & Pick<Task, "id">;
+
+// One occurrence of a repeating task, by its start.
+export type TaskOccurrencePayload = { taskId: string; startsAt: string };
 
 // The modes a session can be started in, on the Timer.
 export type StartableTimeLogMode = "timer" | "stopwatch";

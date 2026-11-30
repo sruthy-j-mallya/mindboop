@@ -36,6 +36,10 @@ const TASK: Task = {
   updatedAt: "2026-11-05T10:00:00.000Z",
   checklistItems: [],
   breadcrumbs: [],
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
+  skippedOccurrences: [],
 };
 
 const loggedAt = startOfHour(subHours(new Date(), 2));

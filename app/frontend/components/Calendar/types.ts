@@ -12,7 +12,8 @@ export type EventTimes = TimeRange & { allDay: boolean };
 
 type EventBase = EventTimes & { id: string; title: string; isEditable: boolean };
 
-export type TaskEvent = EventBase & { kind: typeof EVENT_KINDS.TASK; task: Task };
+// `occurrenceStart` is set on a repeating task's events: the start of the occurrence each one draws.
+export type TaskEvent = EventBase & { kind: typeof EVENT_KINDS.TASK; task: Task; occurrenceStart?: string };
 
 export type TimeLogEvent = EventBase & { kind: typeof EVENT_KINDS.TIME_LOG; timeLog: TimeLog };
 
@@ -34,7 +35,7 @@ export type AnchorRect = { top: number; left: number; width: number; height: num
 
 export type PopoverState =
   | { kind: "newTask"; anchor: AnchorRect; schedule: Schedule }
-  | { kind: "editTask"; anchor: AnchorRect; task: Task }
+  | { kind: "editTask"; anchor: AnchorRect; task: Task; occurrenceStart?: string }
   | { kind: "showTimeLog"; anchor: AnchorRect; event: TimeLogEvent }
   | { kind: "newTimeLog"; anchor: AnchorRect; range: TimeRange };
 

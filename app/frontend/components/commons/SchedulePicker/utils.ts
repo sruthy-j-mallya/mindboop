@@ -3,6 +3,7 @@ import {
   addHours,
   addMilliseconds,
   addWeeks,
+  endOfMonth,
   format,
   isBefore,
   isSameDay,
@@ -11,16 +12,27 @@ import {
   setHours,
   startOfDay,
   startOfHour,
+  startOfMonth,
   startOfWeek,
+  subDays,
 } from "date-fns";
 
 import type { TimeFormat, UpdateTaskPayload, WeekStartsOn } from "@/apis/types";
 import { MINUTES_PER_HOUR } from "@/constants";
 import { formatTime, getEarliestTaskStart } from "@/utils/dateTime";
+import {
+  fromRRule,
+  getFirstOccurrence,
+  getOccurrences,
+  getRecurrenceError,
+  getTimeZone,
+  toRRule,
+} from "@/utils/recurrence";
 
 import {
   DEFAULT_START_HOUR,
   END_BEFORE_START_ERROR,
+  NO_DATES_ERROR,
   START_IN_PAST_ERROR,
   TIME_INPUT_FORMAT,
   TIME_SLOT_MINUTES,
@@ -138,42 +150,86 @@ export const setIsDuration = (draft: ScheduleDraft, isDuration: boolean): Schedu
 };
 
 // Opens on the task's schedule, or on today (all day) for an unscheduled task.
-export const toDraft = ({ isDuration, isAllDay, startsAt, endsAt }: Schedule, now: number): ScheduleDraft => {
+export const toDraft = (
+  { isDuration, isAllDay, startsAt, endsAt, recurrenceRule }: Schedule,
+  now: number,
+): ScheduleDraft => {
   if (!startsAt) {
     const today = startOfDay(now);
 
-    return { isDuration: false, isAllDay: true, startsAt: today, endsAt: today };
+    return { isDuration: false, isAllDay: true, startsAt: today, endsAt: today, recurrence: null };
   }
 
   const start = parseISO(startsAt);
   const fallbackEnd = isAllDay ? start : addHours(start, 1);
 
-  return { isDuration, isAllDay, startsAt: start, endsAt: endsAt ? parseISO(endsAt) : fallbackEnd };
+  return {
+    isDuration,
+    isAllDay,
+    startsAt: start,
+    endsAt: endsAt ? parseISO(endsAt) : fallbackEnd,
+    recurrence: recurrenceRule ? fromRRule(recurrenceRule, start) : null,
+  };
 };
 
-export const toPayload = ({
-  isDuration,
-  isAllDay,
-  startsAt,
-  endsAt,
-}: ScheduleDraft): Omit<UpdateTaskPayload, "id"> => ({
-  isDuration,
-  isAllDay,
-  startsAt: startsAt.toISOString(),
-  endsAt: isDuration ? endsAt.toISOString() : null,
-});
+// The draft's rule, or null when it doesn't repeat or its repeat isn't complete yet (no weekday picked).
+const toRule = ({ recurrence }: ScheduleDraft) =>
+  recurrence && !getRecurrenceError(recurrence) ? toRRule(recurrence) : null;
+
+// A repeating draft starts on its series' first date ("every Wednesday" picked on a Monday starts on the Wednesday).
+export const getDraftStart = (draft: ScheduleDraft) => {
+  const rule = toRule(draft);
+  const first = rule ? getFirstOccurrence(rule, draft.startsAt) : null;
+
+  return first ?? draft.startsAt;
+};
+
+// The draft as saved. A repeat sends its anchor (where the series starts again) only when the rule or the start
+// changed, so saving an unchanged repeat keeps the series as it was.
+export const toPayload = (draft: ScheduleDraft, saved?: Schedule): Omit<UpdateTaskPayload, "id"> => {
+  const { isDuration, isAllDay } = draft;
+  const recurrenceRule = toRule(draft);
+  const startsAt = getDraftStart(draft);
+  const endsAt = addMilliseconds(draft.endsAt, startsAt.getTime() - draft.startsAt.getTime());
+  const isSeriesMoved =
+    recurrenceRule !== (saved?.recurrenceRule ?? null) || saved?.startsAt !== draft.startsAt.toISOString();
+
+  return {
+    isDuration,
+    isAllDay,
+    startsAt: startsAt.toISOString(),
+    endsAt: isDuration ? endsAt.toISOString() : null,
+    recurrenceRule,
+    recurrenceTimeZone: recurrenceRule ? getTimeZone() : null,
+    ...(recurrenceRule && isSeriesMoved && { recurrenceAnchorAt: draft.startsAt.toISOString() }),
+  };
+};
 
 // Why the draft can't be saved, or null. Tasks start from now on, but a start left where it was saved may stay in the
 // past, so an overdue task can still have its end changed. Mirrors Task#starts_at_is_not_in_the_past.
-export const getDraftError = (
-  { isDuration, isAllDay, startsAt, endsAt }: ScheduleDraft,
-  savedStart: Date | null,
-  now: number,
-) => {
+export const getDraftError = (draft: ScheduleDraft, savedStart: Date | null, now: number) => {
+  const { isDuration, isAllDay, startsAt, endsAt, recurrence } = draft;
   const isStartMoved = savedStart?.getTime() !== startsAt.getTime();
   if (isStartMoved && isBefore(startsAt, getEarliestTaskStart(isAllDay, now))) return START_IN_PAST_ERROR;
+  if (isDuration && isBefore(endsAt, startsAt)) return END_BEFORE_START_ERROR;
+  if (!recurrence) return null;
 
-  return isDuration && isBefore(endsAt, startsAt) ? END_BEFORE_START_ERROR : null;
+  const recurrenceError = getRecurrenceError(recurrence);
+  if (recurrenceError) return recurrenceError;
+
+  return getFirstOccurrence(toRRule(recurrence), startsAt) ? null : NO_DATES_ERROR;
+};
+
+// The days a repeating draft falls on around `month` (with the weeks either side the calendar shows), for marking.
+export const getOccurrenceDays = (draft: ScheduleDraft, month: Date) => {
+  const rule = toRule(draft);
+  if (!rule) return [];
+
+  return getOccurrences(
+    { rule, anchor: draft.startsAt },
+    subDays(startOfMonth(month), 7),
+    addDays(endOfMonth(month), 7),
+  );
 };
 
 // The first time a timed task can start on `day` ("HH:mm"): from now on today, and any time on another day.

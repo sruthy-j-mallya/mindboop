@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
@@ -289,6 +289,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "life_area_id"
+    t.string "recurrence_rule"
+    t.string "recurrence_time_zone"
+    t.datetime "recurrence_anchor_at"
+    t.datetime "skipped_occurrences", default: [], null: false, array: true
     t.index ["discarded_at"], name: "index_tasks_on_discarded_at"
     t.index ["is_completed"], name: "index_tasks_on_is_completed"
     t.index ["life_area_id"], name: "index_tasks_on_life_area_id"
@@ -328,6 +332,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "week_starts_on", default: 1, null: false
+    t.string "color_theme", default: "pebble", null: false
     t.string "time_format", default: "12h", null: false
     t.index ["user_id"], name: "index_user_preferences_on_user_id", unique: true
   end

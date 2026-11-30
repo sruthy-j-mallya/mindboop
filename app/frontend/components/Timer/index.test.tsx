@@ -77,6 +77,10 @@ const TASK: Task = {
     { id: "9b2e6f13-4d5a-4f7c-a8ba-2d3e4f5a6b7c", title: "Cuba economics", isCompleted: true },
   ],
   breadcrumbs: [],
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
+  skippedOccurrences: [],
 };
 
 const parkingLotListOf = (parkingLotItems: ParkingLotItem[]) => ({

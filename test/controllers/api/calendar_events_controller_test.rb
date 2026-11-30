@@ -53,6 +53,16 @@ class Api::CalendarEventsControllerTest < ActionDispatch::IntegrationTest
     assert_nil breaks.last["ended_at"]
   end
 
+  def test_that_a_repeating_task_from_before_the_range_is_listed_once
+    task = create(:task, :recurring, :backdated, user: @user, starts_at: @from - 3.weeks, recurrence_anchor_at: @from - 3.weeks)
+    create(:task, :recurring, user: @user, starts_at: @to + 1.day)
+    sign_in @user
+
+    get api_calendar_events_path, params: { from: @from.iso8601, to: @to.iso8601 }
+
+    assert_equal [ @task.id, task.id ].sort, response.parsed_body["tasks"].pluck("id").sort
+  end
+
   def test_that_a_duration_started_before_the_range_is_listed
     task = create(:task, :backdated, user: @user, is_duration: true, starts_at: @from - 2.days, ends_at: @from + 1.day)
     sign_in @user

@@ -53,6 +53,10 @@ const buildTask = (overrides: Partial<Task> = {}): Task => ({
   updatedAt: "2026-11-05T10:00:00.000Z",
   checklistItems: [],
   breadcrumbs: [],
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
+  skippedOccurrences: [],
   ...overrides,
 });
 
@@ -373,6 +377,55 @@ describe("getEventProps", () => {
 });
 
 describe("toCalendarEvents", () => {
+  // Every day at 9am from Friday 13 Nov, with the Sunday skipped.
+  const repeating = buildTask({
+    estimatedMinutes: 60,
+    recurrenceRule: "FREQ=DAILY",
+    recurrenceTimeZone: "Europe/Berlin",
+    recurrenceAnchorAt: at(13, 9).toISOString(),
+    skippedOccurrences: [at(15, 9).toISOString()],
+  });
+  const week = { start: at(9), end: at(16) };
+
+  it("draws a repeating task at each occurrence in the range, less the skipped ones", () => {
+    const events = toCalendarEvents({ tasks: [repeating], timeLogs: [] }, NOW, {}, week);
+
+    expect(events.map(({ start }) => start)).toEqual([at(13, 9), at(14, 9)]);
+    expect(events.map(({ end }) => end)).toEqual([at(13, 10), at(14, 10)]);
+  });
+
+  it("lets only the occurrence due now be dragged", () => {
+    const [current, later] = toCalendarEvents({ tasks: [repeating], timeLogs: [] }, NOW, {}, week);
+
+    expect(current).toMatchObject({
+      id: "task-1",
+      isEditable: true,
+      occurrenceStart: at(13, 9).toISOString(),
+    });
+    expect(later).toMatchObject({
+      id: `task-1:${at(14, 9).toISOString()}`,
+      isEditable: false,
+      occurrenceStart: at(14, 9).toISOString(),
+    });
+  });
+
+  it("keeps a duration's length at each occurrence", () => {
+    const duration = {
+      ...repeating,
+      isDuration: true,
+      endsAt: at(13, 11).toISOString(),
+      skippedOccurrences: [],
+    };
+    const events = toCalendarEvents(
+      { tasks: [duration], timeLogs: [] },
+      NOW,
+      {},
+      { start: at(9), end: at(15) },
+    );
+
+    expect(events.at(-1)).toMatchObject({ start: at(14, 9), end: at(14, 11) });
+  });
+
   it("leaves out unscheduled tasks and lets only recent manual logs move", () => {
     const events = toCalendarEvents(
       {

@@ -38,6 +38,8 @@ Every error response has one shape:
 | PATCH  | `/api/tasks/:id`                                           | Task fields                                                                                         | 200 `{ task }`                      |
 | DELETE | `/api/tasks/:id`                                           | –                                                                                                   | 204, soft delete                    |
 | POST   | `/api/tasks/:task_id/restoration`                          | –                                                                                                   | 201 `{ task }`, undoes delete       |
+| POST   | `/api/tasks/:task_id/skipped_occurrences`                  | `starts_at` (an upcoming occurrence)                                                                | 201 `{ task }`                      |
+| DELETE | `/api/tasks/:task_id/skipped_occurrences/:starts_at`       | –                                                                                                   | 200 `{ task }`, undoes a skip       |
 | POST   | `/api/tasks/:task_id/checklist_items`                      | `title`, `is_completed`, `position` (optional)                                                      | 201 `{ task }`                      |
 | PATCH  | `/api/tasks/:task_id/checklist_items/:id`                  | `title`, `is_completed`, `position` (all optional)                                                  | 200 `{ task }`                      |
 | DELETE | `/api/tasks/:task_id/checklist_items/:id`                  | –                                                                                                   | 200 `{ task }`, soft delete         |
@@ -124,7 +126,7 @@ task picker, and the Calendar's time log popover to link a task). With `is_searc
 descriptions (their Markdown) and the titles of undeleted checklist items (the global search).
 
 The writable task fields are `title`, `description`, `estimated_minutes`, `is_duration`, `is_all_day`, `is_completed`,
-`starts_at`, `ends_at` and `life_area_id`.
+`starts_at`, `ends_at`, `life_area_id`, `recurrence_rule`, `recurrence_time_zone` and `recurrence_anchor_at`.
 
 `life_area_id` puts the task in one of the user's areas of life; `null` puts it back in the Inbox. Another user's area, or
 an unknown one, gets a 422 ("Life area must exist").
@@ -144,11 +146,34 @@ day back, since the server doesn't know the user's midnight. A `starts_at` that 
 overdue task can still be edited, completed or have its end moved. This also applies to the schedule given when
 converting a parked thought.
 
+### Repeating tasks
+
+A scheduled task repeats when it has a `recurrence_rule`: an RFC 5545 RRULE without DTSTART, read in
+`recurrence_time_zone` (an IANA zone, the browser's) from `recurrence_anchor_at`, so a 9am repeat stays at 9am there across
+daylight saving. Only the rules the schedule picker builds are accepted: `FREQ` (DAILY, WEEKLY, MONTHLY, YEARLY) with
+`INTERVAL`, `BYDAY` (optionally `1MO`…`-1FR`), `BYMONTHDAY` (1–31, -1), `BYMONTH`, `BYSETPOS` (1–5, -1), and `UNTIL` or
+`COUNT`. Anything else, an unknown zone, or a rule with no dates from the start gets a 422 (`Repeat isn't valid`).
+A rule needs a `starts_at`; clearing the schedule stops the repeat.
+
+- Setting or changing the rule (or sending a new `recurrence_anchor_at`) starts the series there: `recurrence_anchor_at`
+  becomes the given anchor (or `starts_at`), and `starts_at` (with `ends_at`, keeping the length) moves to the first date of
+  the series on or after it.
+- `starts_at` is always the occurrence due now. Completing the task (`is_completed: true`, or completing a session on it)
+  moves `starts_at`/`ends_at` on to the next occurrence (from today on, when it was long overdue) and unticks its
+  checklist items; `is_completed` stays `false` until the last occurrence of a series with `UNTIL` or `COUNT`.
+- Moving `starts_at` on its own moves only the occurrence due now. It may also move back to an earlier occurrence of the
+  series even if that has passed, so a completion can be undone.
+- `skipped_occurrences` lists the starts skipped with `POST /api/tasks/:task_id/skipped_occurrences`. Its `starts_at` must
+  be an occurrence on or after the current one (else a 422); skipping the current one moves the task on, and skipping the
+  last completes it. `DELETE …/skipped_occurrences/:starts_at` takes a skip back, moving `starts_at` back to it when it
+  comes earlier. A task that doesn't repeat gets a 422 from both.
+
 `description` is Markdown, as written in the rich-text editor, up to 10,000 characters (longer gets a 422). It's stripped,
 and a blank description is saved as `null`. The API stores it as given; the client renders it through the editor's schema,
 which leaves out anything the editor can't write, such as raw HTML.
 
-`task` also includes `id`, `life_area_id`, `created_at`, `updated_at` and `checklist_items`, each `{ id, title, is_completed }`, in
+`task` also includes `id`, `life_area_id`, `recurrence_rule`, `recurrence_time_zone`, `recurrence_anchor_at`,
+`skipped_occurrences`, `created_at`, `updated_at` and `checklist_items`, each `{ id, title, is_completed }`, in
 position order (`app/views/api/tasks/_task.json.jbuilder`). Checklist items are soft-deleted (Discard), and discarded
 items are left out. It also includes `breadcrumbs`, each `{ id, completed_description, restart_description, created_at }`,
 newest first: the notes left each time a session on the task was bailed out of.
@@ -284,7 +309,7 @@ total_pages }`. `status` lists one status. `time_log_id` lists the items parked 
   panel and its Finished dialog use it).
 - `POST /api/parking_lot_items/:id/conversion` adds a parked item to the Inbox as a task titled with its `content`, and
   marks it `converted`, in one transaction. It optionally takes the task's schedule (`starts_at`, `ends_at`,
-  `is_duration`, `is_all_day`, with the same rules as tasks); without one the task is undated, and an invalid one gets a
+  `is_duration`, `is_all_day`, and the `recurrence_*` fields, with the same rules as tasks); without one the task is undated, and an invalid one gets a
   422 with nothing saved. An item that isn't parked gets a 404; a repeated request makes no second task.
 - `DELETE` soft-deletes (discards) the item. `POST /api/parking_lot_items/:id/restoration` brings it back; an item that
   isn't discarded gets a 404.
@@ -434,7 +459,8 @@ since gets the overlap 422.
 `GET /api/calendar_events?from=…&to=…` returns what the Calendar shows between two ISO 8601 times, unpaged:
 
 - `tasks`: the user's undeleted, incomplete tasks scheduled in the range: those starting before `to` and ending (`ends_at`,
-  or a day after `starts_at` for a task with only a date) at or after `from`. Soonest first, in the task shape above.
+  or a day after `starts_at` for a task with only a date) at or after `from`, plus repeating tasks starting before `to`
+  (sent once; the client draws their occurrences in the range). Soonest first, in the task shape above.
 - `time_logs`: the user's undeleted time logs overlapping the range (a running one reaches up to now), oldest first, in the
   time log shape above.
 
