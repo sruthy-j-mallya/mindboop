@@ -25,6 +25,8 @@ type SchedulePickerProps = OpenStateProps & {
   clearLabel?: string;
   saveLabel?: string;
   onSave: (schedule: SchedulePayload) => void;
+  // Where focus goes when it closes; back to its button unless this prevents that.
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 // Picks a date (optionally with a time) or a duration. Changes stay in a draft until OK; closing the popover any other
@@ -38,6 +40,7 @@ const SchedulePicker = ({
   clearLabel = "Clear",
   saveLabel = "OK",
   onSave,
+  onCloseAutoFocus,
   ...openState
 }: SchedulePickerProps) => {
   const [isOpen, setIsOpen] = useOpenState(openState);
@@ -65,9 +68,11 @@ const SchedulePicker = ({
 
   const handleClear = () => saveSchedule(CLEARED_SCHEDULE);
 
-  // Checked again against the clock, in case the picker stayed open while the picked time went by.
+  // Checked again against the clock, in case the picker stayed open while the picked time went by. React bubbles the
+  // submit through the portal, so it's stopped here, before it reaches a form the picker's button sits in.
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    event.stopPropagation();
     const submittedAt = Date.now();
     setNow(submittedAt);
     if (!getDraftError(draft, savedStart, submittedAt)) saveSchedule(toPayload(draft));
@@ -80,6 +85,7 @@ const SchedulePicker = ({
         align={align}
         aria-label="Schedule"
         side={side}
+        onCloseAutoFocus={onCloseAutoFocus}
         // Scrolls when it can't fit above or below its button, so OK stays reachable on short screens.
         className="max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto p-2.5"
       >

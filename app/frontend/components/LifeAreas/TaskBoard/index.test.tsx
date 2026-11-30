@@ -210,6 +210,62 @@ describe("Inbox", () => {
     expect(input).toHaveValue("Call the bank");
   });
 
+  it("adds a task with the date picked beside its title, then clears both", async () => {
+    const task = buildTask({ title: "Renew the passport" });
+    vi.spyOn(tasksApi, "fetchList").mockResolvedValue(listOf([]));
+    const create = vi.spyOn(tasksApi, "create").mockResolvedValue({ task });
+    renderInbox();
+    const input = await screen.findByRole("textbox", { name: "New task" });
+
+    await userEvent.type(input, "Renew the passport");
+    await userEvent.click(screen.getByRole("button", { name: "Set a date for the new task" }));
+    const tomorrow = addDays(new Date(), 1);
+    await userEvent.click(
+      screen.getByRole("button", { name: (name) => name.includes(format(tomorrow, "EEEE, MMMM do, yyyy")) }),
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Time" }));
+    await userEvent.click(screen.getByRole("option", { name: "5:30pm" }));
+    await userEvent.click(screen.getByRole("button", { name: "OK" }));
+
+    expect(input).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Date of the new task:/ })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Enter}");
+
+    const startsAt = set(tomorrow, { hours: 17, minutes: 30, seconds: 0, milliseconds: 0 });
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        {
+          title: "Renew the passport",
+          lifeAreaId: null,
+          isDuration: false,
+          isAllDay: false,
+          startsAt: startsAt.toISOString(),
+          endsAt: null,
+        },
+        expect.anything(),
+      ),
+    );
+    expect(input).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Set a date for the new task" })).toBeInTheDocument();
+  });
+
+  it("puts the title and date back when adding a dated task fails", async () => {
+    vi.spyOn(tasksApi, "fetchList").mockResolvedValue(listOf([]));
+    vi.spyOn(tasksApi, "create").mockRejectedValue(new ApiError(422, "Title is too long"));
+    renderInbox();
+    const input = await screen.findByRole("textbox", { name: "New task" });
+
+    await userEvent.type(input, "Call the bank");
+    await userEvent.click(screen.getByRole("button", { name: "Set a date for the new task" }));
+    await userEvent.click(screen.getByRole("button", { name: "OK" }));
+    await userEvent.keyboard("{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Title is too long");
+    expect(input).toHaveValue("Call the bank");
+    expect(screen.getByRole("button", { name: /Date of the new task:/ })).toBeInTheDocument();
+  });
+
   it("asks for a title before adding a task", async () => {
     vi.spyOn(tasksApi, "fetchList").mockResolvedValue(listOf([]));
     const create = vi.spyOn(tasksApi, "create");
