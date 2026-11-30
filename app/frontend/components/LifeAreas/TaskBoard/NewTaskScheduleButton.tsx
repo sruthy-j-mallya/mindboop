@@ -13,13 +13,7 @@ type NewTaskScheduleButtonProps = {
 
 // The new task's date: a calendar icon until one is picked, then the date itself as a chip, like a task row's.
 const NewTaskScheduleButton = ({ schedule, onSave, onCloseAutoFocus }: NewTaskScheduleButtonProps) => (
-  <SchedulePicker
-    align="end"
-    clearLabel="Remove date"
-    schedule={schedule}
-    onCloseAutoFocus={onCloseAutoFocus}
-    onSave={onSave}
-  >
+  <SchedulePicker align="end" schedule={schedule} onCloseAutoFocus={onCloseAutoFocus} onSave={onSave}>
     {schedule.startsAt ? (
       <Button
         className="h-6 max-w-[55%] min-w-0 shrink-0 gap-1 rounded-full border-border bg-background px-2 text-xs font-normal shadow-none hover:border-muted-foreground/40 hover:bg-background has-[>svg]:px-2 dark:bg-background dark:hover:bg-background"

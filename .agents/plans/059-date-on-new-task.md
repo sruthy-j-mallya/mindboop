@@ -12,7 +12,7 @@ adding it and then opening it to schedule it.
 
 | Area | Choice |
 | --- | --- |
-| Picker | The shared `SchedulePicker` (Date / Duration tabs), so it behaves like the row and pane pickers. Its Clear reads "Remove date" |
+| Picker | The shared `SchedulePicker` (Date / Duration tabs), so it behaves like the row and pane pickers, Clear included |
 | Trigger | Inside the add-task field on the right: a calendar icon button ("Set a date for the new task") until a date is picked, then a chip with the `ScheduleLabel`, styled like a task row's date chip. The field is a wrapper styled as the `Input`, with a borderless `<input>` inside |
 | Focus | Closing the picker returns focus to the title (`SchedulePicker` now takes `onCloseAutoFocus`), so Enter adds the task |
 | Payload | The schedule fields go with `create` only when a date is picked; an undated task sends just the title and area, as before |
