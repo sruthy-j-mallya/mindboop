@@ -24,3 +24,4 @@ picker with a preview of its dates, drawn at each occurrence on the Calendar, wi
 | Calendar | `calendar_events` also returns repeating tasks starting before `to`; `toCalendarEvents` draws each occurrence in the visible range. Only the current occurrence can be dragged. Events show a repeat icon; clicking any occurrence opens the task with "Skip this occurrence" in its menu |
 | Completion | `useCompleteTask`: a repeating task stays in its list; the toast names the next date and Undo moves the date back (steps stay unticked) |
 | Labels | `ScheduleLabel` shows a repeat icon named by the repeat |
+| Sample data | `SampleData::Seeders::TasksSeeder` adds a repeating task of each kind for the demo user (every weekday with one skipped occurrence, weekly with COUNT, every other week, last workday of the month, dates skipping weekends, second Tuesday until a date, yearly, and an overdue weekly one), so `bin/setup` shows repeats on every screen |
