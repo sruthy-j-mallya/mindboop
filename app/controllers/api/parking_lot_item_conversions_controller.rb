@@ -15,7 +15,9 @@ module Api
       end
 
       def schedule_params
-        params.permit(:starts_at, :ends_at, :is_duration, :is_all_day).to_h.symbolize_keys
+        params.permit(
+          :starts_at, :ends_at, :is_duration, :is_all_day, :recurrence_rule, :recurrence_time_zone, :recurrence_anchor_at
+        ).to_h.symbolize_keys
       end
   end
 end

@@ -29,3 +29,8 @@
 
 en:
   hello: "Hello world"
+  activerecord:
+    attributes:
+      task:
+        recurrence_rule: "Repeat"
+        recurrence_time_zone: "Repeat time zone"

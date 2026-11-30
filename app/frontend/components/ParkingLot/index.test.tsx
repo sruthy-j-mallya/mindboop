@@ -17,6 +17,9 @@ import { Toaster } from "@/components/ui/sonner";
 import routes from "@/routes";
 import { renderWithProviders } from "@/test/utils";
 
+// What a cleared schedule sends: no repeat either.
+const NO_REPEAT = { recurrenceRule: null, recurrenceTimeZone: null, recurrenceAnchorAt: null };
+
 const buildItem = (overrides: Partial<ParkingLotItem> = {}): ParkingLotItem => ({
   id: crypto.randomUUID(),
   content: "Build an aeroplane",
@@ -120,7 +123,14 @@ describe("ParkingLot", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Add undated" }));
 
     expect(convert).toHaveBeenCalledWith(
-      { parkingLotItemId: item.id, isDuration: false, isAllDay: false, startsAt: null, endsAt: null },
+      {
+        parkingLotItemId: item.id,
+        isDuration: false,
+        isAllDay: false,
+        startsAt: null,
+        endsAt: null,
+        ...NO_REPEAT,
+      },
       expect.anything(),
     );
     await screen.findByText("Added to your Inbox");

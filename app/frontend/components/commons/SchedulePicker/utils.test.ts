@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { getDefaultRecurrence } from "@/utils/recurrence";
+
+import { NO_DATES_ERROR } from "./constants";
 import type { ScheduleDraft } from "./types";
 import {
   getDraftError,
@@ -11,6 +14,8 @@ import {
   setAllDay,
   setDateTime,
   setIsDuration,
+  toDraft,
+  toPayload,
   toTimeLabel,
   toTimeSlotIndex,
 } from "./utils";
@@ -22,6 +27,7 @@ const draftOf = (overrides: Partial<ScheduleDraft>): ScheduleDraft => ({
   isAllDay: true,
   startsAt: new Date(2026, 10, 12),
   endsAt: new Date(2026, 10, 12),
+  recurrence: null,
   ...overrides,
 });
 
@@ -148,5 +154,55 @@ describe("getQuickDays", () => {
 
     expect(days(1)).toEqual([12, 13, 16]);
     expect(days(0)).toEqual([12, 13, 15]);
+  });
+
+  describe("repeats", () => {
+    // A Monday at 9am.
+    const MONDAY = new Date(2026, 10, 16, 9);
+    const repeating = (overrides: Partial<ScheduleDraft["recurrence"] & object> = {}) =>
+      draftOf({
+        isAllDay: false,
+        startsAt: MONDAY,
+        endsAt: MONDAY,
+        recurrence: { ...getDefaultRecurrence(MONDAY), ...overrides },
+      });
+
+    it("saves the rule, the time zone, and where the series starts", () => {
+      expect(toPayload(repeating({ weekdays: ["WE", "FR"] }))).toEqual({
+        isDuration: false,
+        isAllDay: false,
+        // Moved on to the first Wednesday.
+        startsAt: new Date(2026, 10, 18, 9).toISOString(),
+        endsAt: null,
+        recurrenceRule: "FREQ=WEEKLY;BYDAY=WE,FR",
+        recurrenceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        recurrenceAnchorAt: MONDAY.toISOString(),
+      });
+    });
+
+    it("leaves the series where it was when neither the rule nor the start changed", () => {
+      const saved = {
+        isDuration: false,
+        isAllDay: false,
+        startsAt: MONDAY.toISOString(),
+        endsAt: null,
+        recurrenceRule: "FREQ=WEEKLY;BYDAY=MO",
+      };
+
+      expect(toDraft(saved, NOW).recurrence?.weekdays).toEqual(["MO"]);
+      expect(toPayload(toDraft(saved, NOW), saved)).not.toHaveProperty("recurrenceAnchorAt");
+    });
+
+    it("clears the repeat when the schedule stops repeating", () => {
+      expect(toPayload(draftOf({}))).toMatchObject({ recurrenceRule: null, recurrenceTimeZone: null });
+    });
+
+    it("needs a weekday, and a date to repeat from", () => {
+      expect(getDraftError(repeating({ weekdays: [] }), null, NOW)).toBe("Pick at least one weekday");
+      expect(
+        getDraftError(repeating({ end: { kind: "until", until: new Date(2026, 10, 15) } }), null, NOW),
+      ).toBe(NO_DATES_ERROR);
+      expect(getDraftError(repeating(), null, NOW)).toBeNull();
+    });
   });
 });

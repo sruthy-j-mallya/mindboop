@@ -451,6 +451,45 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
     assert @task.reload.is_completed
   end
 
+  def test_that_user_can_make_a_task_repeat
+    starts_at = 2.days.from_now.change(usec: 0)
+    sign_in @user
+
+    patch api_task_path(@task), params: {
+      starts_at:, recurrence_rule: "FREQ=DAILY;INTERVAL=2", recurrence_time_zone: "Europe/Berlin", recurrence_anchor_at: starts_at
+    }, as: :json
+
+    assert_response :ok
+    task = response.parsed_body["task"]
+    assert_equal "FREQ=DAILY;INTERVAL=2", task["recurrence_rule"]
+    assert_equal "Europe/Berlin", task["recurrence_time_zone"]
+    assert_equal starts_at, Time.zone.parse(task["recurrence_anchor_at"])
+    assert_equal [], task["skipped_occurrences"]
+  end
+
+  def test_that_completing_a_repeating_task_moves_it_to_its_next_occurrence
+    task = create(:task, :recurring, user: @user)
+    next_start = task.next_occurrence_after(task.starts_at)
+    sign_in @user
+
+    patch api_task_path(task), params: { is_completed: true }, as: :json
+
+    assert_response :ok
+    assert_equal false, response.parsed_body.dig("task", "is_completed")
+    assert_equal next_start, task.reload.starts_at
+  end
+
+  def test_that_update_rejects_a_rule_it_does_not_know
+    sign_in @user
+
+    patch api_task_path(@task), params: {
+      starts_at: 1.day.from_now, recurrence_rule: "FREQ=SECONDLY", recurrence_time_zone: "Europe/Berlin"
+    }, as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "Repeat isn't valid", response.parsed_body["error"]
+  end
+
   def test_that_update_saves_a_markdown_description
     sign_in @user
     description = "## Plan\n\n- **#{Faker::Lorem.word}**\n- [docs](https://example.com)"

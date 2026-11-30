@@ -1,5 +1,5 @@
 module Api
-  # What the Calendar shows between `from` and `to`: the open tasks scheduled then and the time logged then. Not paged,
+  # What the Calendar shows between `from` and `to`: the open tasks scheduled then (or repeating from before then) and the time logged then. Not paged,
   # so the range is capped instead: at three years, as the year view shows the year in view and one either side.
   class CalendarEventsController < BaseController
     MAX_RANGE_DAYS = 1100
@@ -7,7 +7,9 @@ module Api
     before_action :set_range
 
     def index
-      @tasks = policy_scope(Task).kept.where(is_completed: false).scheduled_between(@from, @to)
+      # A repeating task is sent once; the Calendar draws its occurrences in the range.
+      tasks = policy_scope(Task).kept.where(is_completed: false)
+      @tasks = tasks.scheduled_between(@from, @to).or(tasks.recurring_before(@to))
         .includes(:checklist_items).by_due_date
       @time_logs = policy_scope(TimeLog).kept.overlapping(@from, @to).includes(:task, :routine, :current_break, :breaks)
         .order(:started_at, :id)

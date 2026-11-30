@@ -41,6 +41,10 @@ const buildTask = (overrides: Partial<Task> = {}): Task => ({
   updatedAt: CREATED_AT,
   checklistItems: [],
   breadcrumbs: [],
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
+  skippedOccurrences: [],
   ...overrides,
 });
 

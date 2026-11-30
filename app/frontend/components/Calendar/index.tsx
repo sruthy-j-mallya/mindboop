@@ -29,6 +29,7 @@ import {
   VIEW_STORAGE_KEY,
 } from "./constants";
 import DragAndDropCalendar from "./DragAndDropCalendar";
+import EventTitle from "./EventTitle";
 import MultiDayView from "./MultiDayView";
 import EditTaskPopover from "./TaskPopover/Edit";
 import NewTaskPopover from "./TaskPopover/New";
@@ -84,11 +85,11 @@ const Calendar = () => {
   const isPhone = useMediaQuery(PHONE_LAYOUT_QUERY);
   const formats = useMemo(() => getFormats(timeFormat, isPhone), [timeFormat, isPhone]);
   const localizer = useMemo(() => getLocalizer(weekStartsOn), [weekStartsOn]);
-  const params = useMemo(() => {
-    const { start, end } = getVisibleRange(view, date, dayCount, weekStartsOn);
-
-    return { from: start.toISOString(), to: end.toISOString() };
-  }, [view, date, dayCount, weekStartsOn]);
+  const range = useMemo(
+    () => getVisibleRange(view, date, dayCount, weekStartsOn),
+    [view, date, dayCount, weekStartsOn],
+  );
+  const params = useMemo(() => ({ from: range.start.toISOString(), to: range.end.toISOString() }), [range]);
   const { data: { tasks = [], timeLogs = [] } = {}, error } = useCalendarEvents(params, {
     enabled: !isPreferencePending,
   });
@@ -96,8 +97,8 @@ const Calendar = () => {
   const lifeAreaColors = useMemo(() => toLifeAreaColors(lifeAreas ?? []), [lifeAreas]);
   const { movedTimes, handleEventDrop, handleEventResize } = useEventMoves(view === CALENDAR_VIEWS.MONTH);
   const events = useMemo(
-    () => toCalendarEvents({ tasks, timeLogs }, now, movedTimes),
-    [tasks, timeLogs, now, movedTimes],
+    () => toCalendarEvents({ tasks, timeLogs }, now, movedTimes, range),
+    [tasks, timeLogs, now, movedTimes, range],
   );
 
   const handleDayCountChange = useCallback((nextDayCount: number) => {
@@ -106,7 +107,8 @@ const Calendar = () => {
   }, []);
 
   // react-big-calendar only hands its toolbar its own props, so the day count goes in through a wrapper. The time grid
-  // views draw a time log's breaks inside it; the month view keeps its one-line events.
+  // views draw a time log's breaks inside it; the month view keeps its one-line events. A repeating task's events show
+  // a repeat icon.
   const components = useMemo(
     () =>
       ({
@@ -116,6 +118,7 @@ const Calendar = () => {
         [CALENDAR_VIEWS.DAY]: { event: TimeGridEvent },
         [CALENDAR_VIEWS.MULTI_DAY]: { event: TimeGridEvent },
         [CALENDAR_VIEWS.WEEK]: { event: TimeGridEvent },
+        [CALENDAR_VIEWS.MONTH]: { event: EventTitle },
       }) as Components<CalendarEvent>,
     [dayCount, handleDayCountChange],
   );
@@ -149,8 +152,9 @@ const Calendar = () => {
   // A time log shows when it ran and its task read only, and can be deleted once finished.
   const handleSelectEvent = (event: CalendarEvent, domEvent: SyntheticEvent<HTMLElement>) => {
     const anchor = eventToAnchorRect(domEvent);
-    if (event.kind === EVENT_KINDS.TASK) setPopover({ kind: "editTask", anchor, task: event.task });
-    else setPopover({ kind: "showTimeLog", anchor, event });
+    if (event.kind === EVENT_KINDS.TASK) {
+      setPopover({ kind: "editTask", anchor, task: event.task, occurrenceStart: event.occurrenceStart });
+    } else setPopover({ kind: "showTimeLog", anchor, event });
   };
 
   // Past time is shaded, and time beyond the 24 hours that can be logged more so.
@@ -211,7 +215,12 @@ const Calendar = () => {
         <NewTaskPopover anchor={popover.anchor} schedule={popover.schedule} onClose={handleClosePopover} />
       )}
       {popover?.kind === "editTask" && (
-        <EditTaskPopover anchor={popover.anchor} task={popover.task} onClose={handleClosePopover} />
+        <EditTaskPopover
+          anchor={popover.anchor}
+          occurrenceStart={popover.occurrenceStart}
+          task={popover.task}
+          onClose={handleClosePopover}
+        />
       )}
       {popover?.kind === "showTimeLog" && (
         <ShowTimeLogPopover anchor={popover.anchor} event={popover.event} onClose={handleClosePopover} />

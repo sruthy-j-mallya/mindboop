@@ -1,5 +1,6 @@
 class Task < ApplicationRecord
   include Discard::Model
+  include Recurring
 
   MAX_DESCRIPTION_LENGTH = 10_000
   MAX_ESTIMATED_MINUTES = 24 * 60
@@ -74,6 +75,8 @@ class Task < ApplicationRecord
 
   private
     def starts_at_is_not_in_the_past
+      return if moved_back_to_an_occurrence?
+
       grace = is_all_day ? ALL_DAY_START_GRACE : TIMED_START_GRACE
       errors.add(:starts_at, "can't be in the past") if starts_at < Time.current - grace
     end

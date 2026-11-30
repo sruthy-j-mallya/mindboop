@@ -47,6 +47,10 @@ const buildTask = (id: string, fields: Partial<Task> = {}): Task => ({
   updatedAt: TODAY.toISOString(),
   checklistItems: [],
   breadcrumbs: [],
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
+  skippedOccurrences: [],
   ...fields,
 });
 

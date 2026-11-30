@@ -27,6 +27,8 @@ type TaskDetailsProps = {
   isOnTimer?: boolean;
   // The title is already shown (and edited) elsewhere, as beside a session's clock.
   isTitleHidden?: boolean;
+  // The occurrence of a repeating task shown (one picked on the Calendar); the one due now otherwise.
+  occurrenceStart?: string;
   // The task left this view, completed or deleted. The Inbox pane closes itself; a popover passes its close here.
   onRemoved?: () => void;
 };
@@ -38,6 +40,7 @@ const TaskDetails = ({
   isCompact = false,
   isOnTimer = false,
   isTitleHidden = false,
+  occurrenceStart,
   onRemoved,
 }: TaskDetailsProps) => {
   const [stepDraft, setStepDraft] = useState<Draft | null>(null);
@@ -95,6 +98,7 @@ const TaskDetails = ({
             <div className="flex shrink-0 items-center gap-1">
               <TaskActionsMenu
                 canDelete={!isOnTimer}
+                occurrenceStart={occurrenceStart}
                 task={task}
                 onAddStep={handleAddStep}
                 onDeleted={onRemoved}

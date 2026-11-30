@@ -3,6 +3,7 @@ import { addDays, isBefore, isSameDay, isSameWeek, parseISO, startOfDay, subDays
 import type { DatePreferences } from "@/apis/types";
 import { DEFAULT_DATE_PREFERENCES } from "@/constants";
 import { formatDate, formatTime, formatTimeRange, formatWeekdayDate } from "@/utils/dateTime";
+import { describeRecurrence, fromRRule } from "@/utils/recurrence";
 
 import type { Schedule, ScheduleTone } from "./types";
 
@@ -86,3 +87,7 @@ export const getScheduleTone = (
 
   return isBefore(startOfDay(start), addDays(startOfDay(now), 1)) ? "today" : "upcoming";
 };
+
+// How a repeating schedule repeats ("Every week on Mon"), or null when it doesn't.
+export const describeScheduleRecurrence = ({ recurrenceRule, startsAt }: Schedule) =>
+  recurrenceRule && startsAt ? describeRecurrence(fromRRule(recurrenceRule, parseISO(startsAt))) : null;

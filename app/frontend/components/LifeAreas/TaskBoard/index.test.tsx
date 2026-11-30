@@ -28,6 +28,9 @@ import { playCompletionSound } from "@/utils/completionSound";
 
 vi.mock("@/utils/completionSound");
 
+// What a cleared schedule sends: no repeat either.
+const NO_REPEAT = { recurrenceRule: null, recurrenceTimeZone: null, recurrenceAnchorAt: null };
+
 const buildTask = (overrides: Partial<Task> = {}): Task => ({
   id: crypto.randomUUID(),
   title: "Write the report",
@@ -43,6 +46,10 @@ const buildTask = (overrides: Partial<Task> = {}): Task => ({
   updatedAt: "2026-11-05T10:00:00.000Z",
   checklistItems: [],
   breadcrumbs: [],
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
+  skippedOccurrences: [],
   ...overrides,
 });
 
@@ -768,7 +775,7 @@ describe("Inbox", () => {
 
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
-        { id: task.id, isDuration: false, isAllDay: false, startsAt: null, endsAt: null },
+        { id: task.id, isDuration: false, isAllDay: false, startsAt: null, endsAt: null, ...NO_REPEAT },
         expect.anything(),
       ),
     );
@@ -794,7 +801,15 @@ describe("Inbox", () => {
     const startsAt = set(tomorrow, { hours: 17, minutes: 30, seconds: 0, milliseconds: 0 });
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
-        { id: task.id, isDuration: false, isAllDay: false, startsAt: startsAt.toISOString(), endsAt: null },
+        {
+          id: task.id,
+          isDuration: false,
+          isAllDay: false,
+          startsAt: startsAt.toISOString(),
+          endsAt: null,
+          recurrenceRule: null,
+          recurrenceTimeZone: null,
+        },
         expect.anything(),
       ),
     );
@@ -835,6 +850,8 @@ describe("Inbox", () => {
           isAllDay: false,
           startsAt: startsAt.toISOString(),
           endsAt: endsAt.toISOString(),
+          recurrenceRule: null,
+          recurrenceTimeZone: null,
         },
         expect.anything(),
       ),
@@ -857,7 +874,7 @@ describe("Inbox", () => {
 
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith(
-        { id: task.id, isDuration: false, isAllDay: false, startsAt: null, endsAt: null },
+        { id: task.id, isDuration: false, isAllDay: false, startsAt: null, endsAt: null, ...NO_REPEAT },
         expect.anything(),
       ),
     );

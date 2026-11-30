@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import useOpenState, { type OpenStateProps } from "@/hooks/useOpenState";
+import type { RecurrenceConfig } from "@/utils/recurrence/types";
 
 import { CLEARED_SCHEDULE, DATE_TAB, DURATION_TAB, UNSCHEDULED } from "./constants";
 import DateTab from "./DateTab";
 import DurationTab from "./DurationTab";
+import Recurrence from "./Recurrence";
 import type { Schedule, ScheduleDraft, SchedulePayload } from "./types";
 import { getDraftError, setIsDuration, toDraft, toPayload } from "./utils";
 
@@ -27,8 +29,9 @@ type SchedulePickerProps = OpenStateProps & {
   onSave: (schedule: SchedulePayload) => void;
 };
 
-// Picks a date (optionally with a time) or a duration. Changes stay in a draft until OK; closing the popover any other
-// way drops them. Clear saves no schedule. The caller saves and shows any error, so each place can lay that out its own
+// Picks a date (optionally with a time) or a duration, and how it repeats (the Date tab's calendar shows the dates a
+// repeat gives). Changes stay in a draft until OK; closing the popover any other way drops them. Clear saves no
+// schedule. The caller saves and shows any error, so each place can lay that out its own
 // way.
 const SchedulePicker = ({
   schedule = UNSCHEDULED,
@@ -58,6 +61,8 @@ const SchedulePicker = ({
 
   const handleTabChange = (tab: string) => setDraft(setIsDuration(draft, tab === DURATION_TAB));
 
+  const handleRecurrenceChange = (recurrence: RecurrenceConfig | null) => setDraft({ ...draft, recurrence });
+
   const saveSchedule = (schedule: SchedulePayload) => {
     onSave(schedule);
     setIsOpen(false);
@@ -70,7 +75,7 @@ const SchedulePicker = ({
     event.preventDefault();
     const submittedAt = Date.now();
     setNow(submittedAt);
-    if (!getDraftError(draft, savedStart, submittedAt)) saveSchedule(toPayload(draft));
+    if (!getDraftError(draft, savedStart, submittedAt)) saveSchedule(toPayload(draft, schedule));
   };
 
   return (
@@ -96,6 +101,11 @@ const SchedulePicker = ({
               <DurationTab draft={draft} now={now} onChange={setDraft} />
             </TabsContent>
           </Tabs>
+          <Recurrence
+            recurrence={draft.recurrence}
+            start={draft.startsAt}
+            onChange={handleRecurrenceChange}
+          />
           {draftError && (
             <p className="text-sm text-destructive" role="alert">
               {draftError}

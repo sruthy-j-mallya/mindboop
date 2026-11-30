@@ -47,6 +47,10 @@ const TASK: Task = {
   updatedAt: AT,
   checklistItems: [],
   breadcrumbs: [],
+  recurrenceRule: null,
+  recurrenceTimeZone: null,
+  recurrenceAnchorAt: null,
+  skippedOccurrences: [],
 };
 
 const listOf = (tasks: Task[]) => ({ tasks, tasksCount: tasks.length, page: 1, totalPages: 1 });

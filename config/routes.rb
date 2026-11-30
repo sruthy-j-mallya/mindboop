@@ -7,6 +7,9 @@ Rails.application.routes.draw do
     resources :tasks, only: %i[ index show create update destroy ] do
       resources :checklist_items, only: %i[ create update destroy ]
       resource :restoration, only: :create, controller: "task_restorations"
+      # Occurrences of a repeating task, by their start (ISO 8601).
+      resources :skipped_occurrences, only: %i[ create destroy ], param: :starts_at, controller: "task_skipped_occurrences",
+        constraints: { starts_at: %r{[^/]+} }
     end
     resources :task_counts, only: :index
     resources :home_tasks, only: :index

@@ -26,6 +26,18 @@ class Api::TimeLogCompletionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @user.achievements.early_finish.sole.count
   end
 
+  def test_that_completing_the_session_of_a_repeating_task_moves_it_on
+    @task.update!(starts_at: 1.day.from_now, recurrence_rule: "FREQ=DAILY", recurrence_time_zone: "UTC")
+    next_start = @task.next_occurrence_after(@task.starts_at)
+    sign_in @user
+
+    post api_time_log_completion_path(@time_log)
+
+    assert_response :created
+    assert_not @task.reload.is_completed
+    assert_equal next_start, @task.starts_at
+  end
+
   def test_that_completing_after_the_time_runs_out_is_not_early
     @time_log.update!(current_run_started_at: 26.minutes.ago)
     sign_in @user

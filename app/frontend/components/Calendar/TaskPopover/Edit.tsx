@@ -6,11 +6,12 @@ import AnchoredPopover from "../AnchoredPopover";
 import type { AnchorRect } from "../types";
 import { EDIT_POPOVER_CLASS_NAME } from "./constants";
 
-type EditProps = { anchor: AnchorRect; task: Task; onClose: () => void };
+// `occurrenceStart`: which occurrence of a repeating task was clicked, so it can be skipped.
+type EditProps = { anchor: AnchorRect; task: Task; occurrenceStart?: string; onClose: () => void };
 
 // A scheduled task, opened from the grid: the Inbox pane in a popover, with the same controls. Everything saves as it
 // changes; completing or deleting the task closes the popover.
-const Edit = ({ anchor, task: calendarTask, onClose }: EditProps) => {
+const Edit = ({ anchor, task: calendarTask, occurrenceStart, onClose }: EditProps) => {
   // Read through the task's own query, so each change (saved one at a time) shows at once.
   const { data: task = calendarTask } = useTask(calendarTask.id, { initialData: calendarTask });
 
@@ -27,7 +28,7 @@ const Edit = ({ anchor, task: calendarTask, onClose }: EditProps) => {
       label="Edit task"
       onDismiss={handleDismiss}
     >
-      <TaskDetails isCompact task={task} onRemoved={onClose} />
+      <TaskDetails isCompact occurrenceStart={occurrenceStart} task={task} onRemoved={onClose} />
     </AnchoredPopover>
   );
 };

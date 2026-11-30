@@ -13,6 +13,10 @@ export const TASK_VALIDATION_SCHEMA = z.object({
     isAllDay: z.boolean(),
     startsAt: z.string().nullable(),
     endsAt: z.string().nullable(),
+    // How it repeats, as the schedule picker saves it.
+    recurrenceRule: z.string().nullable().optional(),
+    recurrenceTimeZone: z.string().nullable().optional(),
+    recurrenceAnchorAt: z.string().nullable().optional(),
   }),
   // Only a new task's steps live in the form; a saved task's are saved one at a time.
   steps: z.array(z.object({ text: z.string(), isDone: z.boolean() })),

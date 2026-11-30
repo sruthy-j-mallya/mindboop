@@ -5,15 +5,23 @@ import { startOfDay } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import useWeekStartsOn from "@/hooks/useWeekStartsOn";
 
-import { CALENDAR_CLASS_NAME, CALENDAR_CLASS_NAMES } from "./constants";
+import { CALENDAR_CLASS_NAME, CALENDAR_CLASS_NAMES, OCCURRENCE_CLASS_NAME } from "./constants";
 import QuickDays from "./QuickDays";
 import TimePicker from "./TimePicker";
 import type { ScheduleDraft } from "./types";
-import { getMinStartTime, moveStart, setDateTime, toTimeInputValue, withDay } from "./utils";
+import {
+  getMinStartTime,
+  getOccurrenceDays,
+  moveStart,
+  setDateTime,
+  toTimeInputValue,
+  withDay,
+} from "./utils";
 
 type DateTabProps = { draft: ScheduleDraft; now: number; onChange: (draft: ScheduleDraft) => void };
 
 // A single day, with an optional time. Without a time the task is due all day. Past days and times can't be picked.
+// A repeating task's other dates are marked with a dot.
 const DateTab = ({ draft, now, onChange }: DateTabProps) => {
   const [month, setMonth] = useState(draft.startsAt);
   const weekStartsOn = useWeekStartsOn();
@@ -36,6 +44,8 @@ const DateTab = ({ draft, now, onChange }: DateTabProps) => {
         classNames={CALENDAR_CLASS_NAMES}
         disabled={{ before: startOfDay(now) }}
         mode="single"
+        modifiers={{ occurrence: getOccurrenceDays(draft, month) }}
+        modifiersClassNames={{ occurrence: OCCURRENCE_CLASS_NAME }}
         month={month}
         selected={draft.startsAt}
         weekStartsOn={weekStartsOn}

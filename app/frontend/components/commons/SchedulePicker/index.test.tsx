@@ -80,4 +80,80 @@ describe("SchedulePicker", () => {
     const [, startDatePicker] = await screen.findAllByRole("dialog");
     expect(await firstWeekday(startDatePicker)).toHaveAccessibleName("Saturday");
   });
+
+  describe("repeat", () => {
+    // Thursday 12 Nov 2026.
+    const openRepeatMenu = async (onSave = vi.fn()) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 10, 12, 10, 20));
+      await renderPicker({}, onSave);
+      await userEvent.click(await screen.findByRole("button", { name: "Repeat" }));
+    };
+
+    it("repeats weekly on the start's day, and marks the dates it gives", async () => {
+      const onSave = vi.fn();
+      await openRepeatMenu(onSave);
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Weekly (Thu)" }));
+
+      expect(screen.getByRole("button", { name: "Weekly (Thu)" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Endlessly" })).toBeVisible();
+      expect(screen.getByRole("button", { name: /November 19th, 2026/ }).closest("td")).toHaveClass(
+        "[&>button]:bg-primary/30",
+      );
+      expect(screen.getByRole("button", { name: /November 18th, 2026/ }).closest("td")).not.toHaveClass(
+        "[&>button]:bg-primary/30",
+      );
+
+      await userEvent.click(screen.getByRole("button", { name: "OK" }));
+
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recurrenceRule: "FREQ=WEEKLY;BYDAY=TH",
+          recurrenceAnchorAt: new Date(2026, 10, 12).toISOString(),
+        }),
+      );
+    });
+
+    it("builds a custom repeat, kept only on OK", async () => {
+      const onSave = vi.fn();
+      await openRepeatMenu(onSave);
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Custom" }));
+      const custom = await screen.findByRole("dialog", { name: "Custom repeat" });
+      await userEvent.click(within(custom).getByRole("button", { name: "Monday" }));
+      await userEvent.click(within(custom).getByRole("button", { name: "OK" }));
+
+      expect(screen.getByRole("button", { name: "Every week on Mon and Thu" })).toBeVisible();
+
+      await userEvent.click(screen.getByRole("button", { name: "OK" }));
+
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ recurrenceRule: "FREQ=WEEKLY;BYDAY=MO,TH" }),
+      );
+    });
+
+    it("won't save a custom repeat without a weekday", async () => {
+      await openRepeatMenu();
+
+      await userEvent.click(screen.getByRole("menuitem", { name: "Custom" }));
+      const custom = await screen.findByRole("dialog", { name: "Custom repeat" });
+      await userEvent.click(within(custom).getByRole("button", { name: "Thursday" }));
+      await userEvent.click(within(custom).getByRole("button", { name: "OK" }));
+
+      expect(within(custom).getByRole("alert")).toHaveTextContent("Pick at least one weekday");
+    });
+
+    it("stops repeating", async () => {
+      const onSave = vi.fn();
+      await openRepeatMenu(onSave);
+      await userEvent.click(screen.getByRole("menuitem", { name: "Daily" }));
+
+      await userEvent.click(screen.getByRole("button", { name: "Daily" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Don't repeat" }));
+      await userEvent.click(screen.getByRole("button", { name: "OK" }));
+
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ recurrenceRule: null }));
+    });
+  });
 });
