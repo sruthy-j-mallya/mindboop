@@ -56,7 +56,7 @@ const OverdueRow = ({ task }: OverdueRowProps) => {
             <TooltipContent>Move to tomorrow</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <SchedulePicker align="end" clearLabel="Remove date" schedule={task} onSave={rescheduleTask}>
+            <SchedulePicker align="end" schedule={task} onSave={rescheduleTask}>
               <TooltipTrigger asChild>
                 <Button
                   aria-label={`Pick a date for ${title}`}
