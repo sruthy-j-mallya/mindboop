@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { CalendarDays, ChevronRight, GripVertical, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
-import type { Task } from "@/apis/types";
+import type { LifeArea, Task } from "@/apis/types";
 import ScheduleLabel from "@/components/commons/ScheduleLabel";
 import SchedulePicker from "@/components/commons/SchedulePicker";
 import type { SchedulePayload } from "@/components/commons/SchedulePicker/types";
@@ -24,11 +24,16 @@ import { getTaskPath } from "@/utils";
 
 import { DRAG_TYPES, NARROW_LAYOUT_QUERY } from "../../constants";
 import type { DragData } from "../../types";
+import SubtaskList from "./SubtaskList";
 
-type TaskRowProps = { task: Task };
+// `lifeArea` is the list the row is in (the Inbox without one), which its subtasks are listed from too.
+type TaskRowProps = { task: Task; lifeArea?: LifeArea };
 
-const TaskRow = ({ task }: TaskRowProps) => {
+// A task in its list, and the subtasks still to do under it, which open and close with the chevron beside it.
+const TaskRow = ({ task, lifeArea }: TaskRowProps) => {
   const { id } = task;
+  const hasSubtasks = task.openSubtasksCount > 0;
+  const [isExpanded, setIsExpanded] = useState(true);
   const navigate = useNavigate();
   const isPhone = useMediaQuery(PHONE_LAYOUT_QUERY);
   const { completeTask, isCompleting, isSelected, error: completeError } = useCompleteTask(task);
@@ -50,6 +55,8 @@ const TaskRow = ({ task }: TaskRowProps) => {
   };
 
   const handleDeleteDialogClose = () => setShowDeleteDialog(false);
+
+  const handleToggleSubtasks = () => setIsExpanded((expanded) => !expanded);
 
   const taskPath = getTaskPath(id, task.lifeAreaId);
 
@@ -81,6 +88,22 @@ const TaskRow = ({ task }: TaskRowProps) => {
         >
           <GripVertical />
         </Button>
+        {/* Rows without subtasks keep the space, so titles line up down the tree. */}
+        {hasSubtasks ? (
+          <Button
+            aria-expanded={isExpanded}
+            aria-label={`${isExpanded ? "Hide" : "Show"} subtasks of ${title}`}
+            className="-mr-2 shrink-0 text-muted-foreground"
+            size="icon-xs"
+            type="button"
+            variant="ghost"
+            onClick={handleToggleSubtasks}
+          >
+            <ChevronRight className={cn("transition-transform", isExpanded && "rotate-90")} />
+          </Button>
+        ) : (
+          <span aria-hidden className="-mr-2 size-6 shrink-0" />
+        )}
         <Checkbox
           aria-label={`Complete ${title}`}
           checked={isCompleting}
@@ -147,6 +170,7 @@ const TaskRow = ({ task }: TaskRowProps) => {
           {error.message}
         </p>
       )}
+      {hasSubtasks && isExpanded && <SubtaskList lifeArea={lifeArea} parent={task} />}
       {showDeleteDialog && <DeleteTaskDialog task={task} onClose={handleDeleteDialogClose} />}
     </li>
   );

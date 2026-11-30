@@ -39,6 +39,9 @@ const buildTask = (overrides: Partial<Task> = {}): Task => ({
   startsAt: null,
   endsAt: null,
   lifeAreaId: null,
+  parentId: null,
+  subtasksCount: 0,
+  openSubtasksCount: 0,
   createdAt: "2026-11-05T10:00:00.000Z",
   updatedAt: "2026-11-05T10:00:00.000Z",
   checklistItems: [],
@@ -137,7 +140,12 @@ describe("Inbox", () => {
 
     expect(await screen.findByRole("textbox", { name: "First" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Second" })).toBeInTheDocument();
-    expect(fetchList).toHaveBeenCalledWith({ isCompleted: false, isInInbox: true, page: 1 });
+    expect(fetchList).toHaveBeenCalledWith({
+      isCompleted: false,
+      isInInbox: true,
+      isTopLevel: true,
+      page: 1,
+    });
   });
 
   it("leads from the empty pane to adding a task", async () => {
@@ -1083,5 +1091,89 @@ describe("Inbox", () => {
       expect(await within(dialog).findByRole("alert")).toHaveTextContent("Something went wrong");
       expect(screen.queryByRole("heading", { name: /^Timer for/ })).not.toBeInTheDocument();
     });
+  });
+
+  it("lists subtasks under their task, as a tree that opens and closes", async () => {
+    const parent = buildTask({ title: "Plan the trip", openSubtasksCount: 1, subtasksCount: 1 });
+    const subtask = buildTask({
+      title: "Book the train",
+      parentId: parent.id,
+      openSubtasksCount: 1,
+      subtasksCount: 1,
+    });
+    const subSubtask = buildTask({ title: "Compare fares", parentId: subtask.id });
+    const fetchList = vi.spyOn(tasksApi, "fetchList").mockImplementation(({ parentId } = {}) => {
+      if (parentId === parent.id) return Promise.resolve(listOf([subtask]));
+      if (parentId === subtask.id) return Promise.resolve(listOf([subSubtask]));
+      return Promise.resolve(listOf([parent]));
+    });
+    renderInbox();
+
+    const subtasks = await screen.findByRole("list", { name: "Subtasks of Plan the trip" });
+    expect(within(subtasks).getByRole("textbox", { name: "Book the train" })).toBeInTheDocument();
+    expect(
+      await within(subtasks).findByRole("list", { name: "Subtasks of Book the train" }),
+    ).toHaveTextContent("Compare fares");
+    expect(fetchList).toHaveBeenCalledWith({
+      isCompleted: false,
+      isInInbox: true,
+      parentId: parent.id,
+      page: 1,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Hide subtasks of Plan the trip" }));
+
+    expect(screen.queryByRole("list", { name: "Subtasks of Plan the trip" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show subtasks of Plan the trip" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("lists a task's subtasks in its pane, those still to do first, and adds more", async () => {
+    const task = buildTask({ title: "Plan the trip", subtasksCount: 2, openSubtasksCount: 1 });
+    const done = buildTask({ title: "Pick seats", parentId: task.id, isCompleted: true });
+    const open = buildTask({ title: "Book the train", parentId: task.id });
+    vi.spyOn(tasksApi, "fetchList").mockImplementation(({ parentId } = {}) =>
+      Promise.resolve(listOf(parentId ? [done, open] : [])),
+    );
+    vi.spyOn(tasksApi, "show").mockResolvedValue({ task: { ...task, ancestors: [] } });
+    const create = vi.spyOn(tasksApi, "create").mockResolvedValue({ task: buildTask({ parentId: task.id }) });
+    renderInbox(generatePath(routes.inbox.show, { taskId: task.id }));
+
+    const subtasks = await screen.findByRole("list", { name: /Subtasks/ });
+    expect(
+      within(subtasks)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Book the train", "Pick seats"]);
+    expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
+    expect(within(subtasks).getByRole("link", { name: "Book the train" })).toHaveAttribute(
+      "href",
+      generatePath(routes.inbox.show, { taskId: open.id }),
+    );
+
+    await userEvent.type(screen.getByRole("textbox", { name: "New subtask" }), "Pack snacks{Enter}");
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({ title: "Pack snacks", parentId: task.id }, expect.anything()),
+    );
+  });
+
+  it("shows the trail of parent tasks above a subtask's title", async () => {
+    const root = { id: crypto.randomUUID(), title: "Plan the trip", lifeAreaId: null };
+    const parent = { id: crypto.randomUUID(), title: "Book the train", lifeAreaId: null };
+    const task = buildTask({ title: "Compare fares", parentId: parent.id });
+    vi.spyOn(tasksApi, "fetchList").mockResolvedValue(listOf([]));
+    vi.spyOn(tasksApi, "show").mockResolvedValue({ task: { ...task, ancestors: [root, parent] } });
+    renderInbox(generatePath(routes.inbox.show, { taskId: task.id }));
+
+    const trail = await screen.findByRole("navigation", { name: "Parent tasks" });
+    expect(within(trail).getByRole("link", { name: "Plan the trip" })).toHaveAttribute(
+      "href",
+      generatePath(routes.inbox.show, { taskId: root.id }),
+    );
+    expect(within(trail).getByRole("link", { name: "Book the train" })).toBeInTheDocument();
+    expect(within(trail).queryByText("Compare fares")).not.toBeInTheDocument();
   });
 });

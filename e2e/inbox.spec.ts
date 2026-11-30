@@ -196,3 +196,45 @@ test("open a link in a task's title in a new tab, and still edit the title", asy
   await input.press("Enter");
   await expect(list.getByRole("textbox", { name: `${title} again` })).toBeVisible();
 });
+
+test("nest tasks as subtasks, several levels deep, and follow the trail back up", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("link", { name: "Tasks", exact: true }).click();
+  await addTasks(page, ["Plan the trip"]);
+
+  // A subtask from the pane, listed there and under its task in the list.
+  await page.getByRole("textbox", { name: "Plan the trip" }).click();
+  await page.getByRole("textbox", { name: "New subtask" }).fill("Book the train");
+  await page.getByRole("textbox", { name: "New subtask" }).press("Enter");
+  const subtaskLink = page.getByRole("link", { name: "Book the train", exact: true });
+  await expect(subtaskLink).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Subtasks of Plan the trip" })
+      .getByRole("textbox", { name: "Book the train" }),
+  ).toBeVisible();
+
+  // One more level down, from the subtask's own pane.
+  await subtaskLink.click();
+  await expect(page.getByRole("heading", { name: "Book the train" })).toBeVisible();
+  await page.getByRole("textbox", { name: "New subtask" }).fill("Compare fares");
+  await page.getByRole("textbox", { name: "New subtask" }).press("Enter");
+  await expect(
+    page
+      .getByRole("list", { name: "Subtasks of Book the train" })
+      .getByRole("textbox", { name: "Compare fares" }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Compare fares", exact: true }).click();
+  const trail = page.getByRole("navigation", { name: "Parent tasks" });
+  await expect(trail).toContainText("Plan the trip");
+  await expect(trail).toContainText("Book the train");
+
+  // The trail leads back to the top of the tree.
+  await trail.getByRole("link", { name: "Plan the trip" }).click();
+  await expect(page.getByRole("heading", { name: "Plan the trip" })).toBeVisible();
+
+  // Closing a task hides its subtasks in the list.
+  await page.getByRole("button", { name: "Hide subtasks of Plan the trip" }).click();
+  await expect(page.getByRole("list", { name: "Subtasks of Plan the trip" })).toBeHidden();
+});

@@ -15,9 +15,11 @@ import useRenameTask from "@/hooks/useRenameTask";
 
 import DueDatePicker from "./DueDatePicker";
 import StartTaskButton from "./StartTaskButton";
+import Subtasks from "./Subtasks";
 import TaskActionsMenu from "./TaskActionsMenu";
 import TaskEstimatePicker from "./TaskEstimatePicker";
 import TaskLifeAreaPicker from "./TaskLifeAreaPicker";
+import TaskTrail from "./TaskTrail";
 
 type TaskDetailsProps = {
   task: Task;
@@ -61,8 +63,10 @@ const TaskDetails = ({
     <article className={cn("flex flex-1 flex-col", isCompact ? "gap-5" : "gap-8")}>
       {/* Grouped, so the gap below the title doesn't double up while the task has no steps. */}
       <div className={cn("flex flex-col", isCompact ? "gap-1" : "gap-2")}>
-        {/* The title comes first, with the date, area and estimate in a quiet line below it. */}
+        {/* The title comes first, with the date, area and estimate in a quiet line below it. A subtask's parents lead
+            back up the tree above it. */}
         <header className="flex flex-col gap-1">
+          <TaskTrail task={task} />
           <div className={cn("flex items-start", isCompact ? "gap-2" : "gap-4")}>
             {/* Without the title, what's set takes its place beside the menu. */}
             {isTitleHidden ? (
@@ -111,6 +115,8 @@ const TaskDetails = ({
         </header>
         <TaskSteps draft={stepDraft} task={task} onDraftChange={setStepDraft} />
       </div>
+      {/* The Timer is about the task on the clock, so its subtasks are left to its pane. */}
+      {!isOnTimer && <Subtasks task={task} />}
       {/* Where to pick the task back up, above the description so it's the first thing seen when returning to it. */}
       <Breadcrumbs breadcrumbs={task.breadcrumbs} />
       <TaskDescription task={task} />

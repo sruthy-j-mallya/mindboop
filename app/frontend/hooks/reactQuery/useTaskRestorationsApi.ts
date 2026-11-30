@@ -13,6 +13,8 @@ export const useRestoreTask = () => {
       queryClient.setQueryData(QUERY_KEYS.TASKS.DETAIL(task.id), task);
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TASKS.LISTS }),
+        // Its parent's pane lists it again.
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TASKS.DETAILS }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TIME_LOGS.CURRENT }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.CALENDAR_EVENTS.ALL }),
       ]);

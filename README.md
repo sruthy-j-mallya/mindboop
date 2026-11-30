@@ -25,11 +25,11 @@ bin/setup        # bundle, pnpm install, db:prepare, sample data, then starts bi
 `bin/setup` loads sample data (`bin/rails sample_data:load`, skip it with `--skip-sample-data`). Sign in with password
 `password123` as:
 
-| User                  | Shows                                                                                         |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| `demo@mindboop.test`  | A few weeks of use: areas, tasks in every state, sessions, routines, breadcrumbs, parking lot |
-| `focus@mindboop.test` | A focus session in progress: a running timer after a break, parked thoughts, curiosity time   |
-| `new@mindboop.test`   | A new account: every empty state                                                              |
+| User                  | Shows                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `demo@mindboop.test`  | A few weeks of use: areas, tasks in every state (subtasks too), sessions, routines, breadcrumbs, parking lot |
+| `focus@mindboop.test` | A focus session in progress: a running timer after a break, parked thoughts, curiosity time                  |
+| `new@mindboop.test`   | A new account: every empty state                                                                             |
 
 Re-run `bin/rails sample_data:load` at any time to reset these users; dates are relative to today. Each resource has its
 own seeder in `app/services/sample_data/seeders/`, run in order by `SampleData::SeederService`.

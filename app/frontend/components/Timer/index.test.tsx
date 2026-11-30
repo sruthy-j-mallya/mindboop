@@ -70,6 +70,9 @@ const TASK: Task = {
   startsAt: null,
   endsAt: null,
   lifeAreaId: null,
+  parentId: null,
+  subtasksCount: 0,
+  openSubtasksCount: 0,
   createdAt: STARTED_AT,
   updatedAt: STARTED_AT,
   checklistItems: [

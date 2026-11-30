@@ -44,6 +44,9 @@ const buildTask = (overrides: Partial<Task> = {}): Task => ({
   startsAt: null,
   endsAt: null,
   lifeAreaId: null,
+  parentId: null,
+  subtasksCount: 0,
+  openSubtasksCount: 0,
   createdAt: CREATED_AT,
   updatedAt: CREATED_AT,
   checklistItems: [],
@@ -216,7 +219,12 @@ describe("LifeAreas", () => {
 
     expect(await screen.findByRole("heading", { name: "Work" })).toBeInTheDocument();
     expect(await screen.findByRole("textbox", { name: "Plan the sprint" })).toBeInTheDocument();
-    expect(fetchTasks).toHaveBeenCalledWith({ isCompleted: false, lifeAreaId: lifeArea.id, page: 1 });
+    expect(fetchTasks).toHaveBeenCalledWith({
+      isCompleted: false,
+      lifeAreaId: lifeArea.id,
+      isTopLevel: true,
+      page: 1,
+    });
     expect(screen.getByRole("link", { name: "Work" })).toHaveAttribute("aria-current", "page");
 
     await userEvent.type(screen.getByRole("textbox", { name: "New task" }), "Review the PRs{Enter}");

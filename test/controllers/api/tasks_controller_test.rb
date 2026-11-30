@@ -601,4 +601,101 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_nil @other_task.reload.discarded_at
   end
+
+  def test_that_user_can_create_a_subtask
+    sign_in @user
+
+    post api_tasks_path, params: { title: @title, parent_id: @task.id }, as: :json
+
+    assert_response :created
+    assert_equal @task.id, response.parsed_body.dig("task", "parent_id")
+    assert_equal [ { "id" => @task.id, "title" => @task.title, "life_area_id" => nil } ],
+      response.parsed_body.dig("task", "ancestors")
+    assert_equal 1, @task.subtasks.count
+  end
+
+  def test_that_a_subtask_cannot_be_added_to_another_users_task
+    sign_in @user
+
+    post api_tasks_path, params: { title: @title, parent_id: @other_task.id }, as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "Parent must exist", response.parsed_body["error"]
+  end
+
+  def test_that_a_task_cannot_be_moved_below_its_own_subtask
+    subtask = create(:task, user: @user, parent: @task)
+    sign_in @user
+
+    patch api_task_path(@task), params: { parent_id: subtask.id }, as: :json
+
+    assert_response :unprocessable_content
+    assert_nil @task.reload.parent_id
+  end
+
+  def test_that_a_subtask_can_be_moved_to_the_top
+    subtask = create(:task, user: @user, parent: @task)
+    sign_in @user
+
+    patch api_task_path(subtask), params: { parent_id: nil }, as: :json
+
+    assert_response :ok
+    assert_nil subtask.reload.parent_id
+  end
+
+  def test_that_show_returns_the_ancestors_from_the_top_down
+    subtask = create(:task, user: @user, parent: @task)
+    sub_subtask = create(:task, user: @user, parent: subtask)
+    sign_in @user
+
+    get api_task_path(sub_subtask)
+
+    assert_equal [ @task.id, subtask.id ], response.parsed_body.dig("task", "ancestors").pluck("id")
+  end
+
+  def test_that_index_counts_each_tasks_subtasks_and_those_still_to_do
+    create(:task, user: @user, parent: @task)
+    create(:task, user: @user, parent: @task, is_completed: true)
+    create(:task, user: @user, parent: @task, discarded_at: Time.current)
+    sign_in @user
+
+    get api_tasks_path, params: { is_top_level: true }
+
+    task = response.parsed_body["tasks"].sole
+    assert_equal 2, task["subtasks_count"]
+    assert_equal 1, task["open_subtasks_count"]
+  end
+
+  def test_that_index_can_list_a_tasks_subtasks
+    subtask = create(:task, user: @user, parent: @task)
+    create(:task, user: @user, parent: subtask)
+    sign_in @user
+
+    get api_tasks_path, params: { parent_id: @task.id }
+
+    assert_equal [ subtask.id ], response.parsed_body["tasks"].pluck("id")
+  end
+
+  def test_that_index_lists_only_the_top_of_the_tree_in_a_list
+    subtask = create(:task, user: @user, parent: @task)
+    completed_parent = create(:task, user: @user, is_completed: true)
+    orphan = create(:task, user: @user, parent: completed_parent)
+    sign_in @user
+
+    get api_tasks_path, params: { is_completed: false, is_in_inbox: true, is_top_level: true }
+
+    ids = response.parsed_body["tasks"].pluck("id")
+    assert_equal [ @task.id, orphan.id ].sort, ids.sort
+    assert_not_includes ids, subtask.id
+  end
+
+  def test_that_destroy_deletes_the_subtasks_too
+    subtask = create(:task, user: @user, parent: @task)
+    sign_in @user
+
+    delete api_task_path(@task)
+
+    assert_response :no_content
+    assert subtask.reload.discarded?
+  end
 end

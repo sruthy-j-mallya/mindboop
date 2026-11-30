@@ -8,7 +8,7 @@ module Api
     before_action :set_range
 
     def index
-      tasks = policy_scope(Task).kept.where(is_completed: false).includes(:checklist_items, :breadcrumbs)
+      tasks = policy_scope(Task).kept.where(is_completed: false).includes(:checklist_items, :breadcrumbs, :subtasks)
       @today = tasks.due_between(@from, @to).order(is_all_day: :desc, starts_at: :asc, id: :asc)
       @overdue = tasks.overdue_at(@from).by_end
       @resumable = tasks.by_latest_breadcrumb

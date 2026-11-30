@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
@@ -289,9 +289,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "life_area_id"
+    t.uuid "parent_id"
     t.index ["discarded_at"], name: "index_tasks_on_discarded_at"
     t.index ["is_completed"], name: "index_tasks_on_is_completed"
     t.index ["life_area_id"], name: "index_tasks_on_life_area_id"
+    t.index ["parent_id"], name: "index_tasks_on_parent_id"
     t.index ["user_id"], name: "index_tasks_on_user_id"
   end
 
@@ -360,6 +362,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "tasks", "life_areas", on_delete: :nullify
+  add_foreign_key "tasks", "tasks", column: "parent_id", on_delete: :nullify
   add_foreign_key "tasks", "users"
   add_foreign_key "time_logs", "routines"
   add_foreign_key "time_logs", "tasks"

@@ -4,7 +4,7 @@ module Api
 
     def index
       tasks = Tasks::FilterService.new(listed_tasks, params.slice(*Tasks::FilterService::FILTERS)).process
-      @pagy, @tasks = pagy(in_order(tasks.includes(:checklist_items, :breadcrumbs)))
+      @pagy, @tasks = pagy(in_order(tasks.includes(:checklist_items, :breadcrumbs, :subtasks)))
     end
 
     def show
@@ -49,14 +49,14 @@ module Api
       end
 
       def set_task
-        @task = Task.kept.includes(:checklist_items, :breadcrumbs).find(params[:id])
+        @task = Task.kept.includes(:checklist_items, :breadcrumbs, :subtasks).find(params[:id])
         authorize @task
       end
 
       def task_params
         params.permit(
           :title, :description, :estimated_minutes, :is_duration, :is_all_day, :is_completed, :starts_at, :ends_at,
-          :life_area_id
+          :life_area_id, :parent_id
         )
       end
 

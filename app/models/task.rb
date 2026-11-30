@@ -8,6 +8,19 @@ class Task < ApplicationRecord
   # doesn't know, so it may be up to a day back.
   TIMED_START_GRACE = 20.minutes
   ALL_DAY_START_GRACE = 1.day
+  # How far up the tree `#ancestors` walks; validation keeps loops out, so this only bounds a broken tree.
+  MAX_DEPTH = 100
+  # A task's ancestors, from its parent up to the top of its tree, `depth` levels above it.
+  ANCESTORS_SQL = <<~SQL.squish
+    WITH RECURSIVE chain(id, parent_id, depth) AS (
+      SELECT id, parent_id, 1 FROM tasks WHERE id = :parent_id
+      UNION ALL
+      SELECT tasks.id, tasks.parent_id, chain.depth + 1
+      FROM tasks INNER JOIN chain ON tasks.id = chain.parent_id
+      WHERE chain.depth < :max_depth
+    )
+    SELECT tasks.* FROM tasks INNER JOIN chain ON chain.id = tasks.id ORDER BY chain.depth DESC
+  SQL
 
   # Soonest due first, undated tasks last; ties go to the newest task. id breaks created_at ties, so a task can't repeat
   # or go missing across pages.
@@ -35,6 +48,19 @@ class Task < ApplicationRecord
     joins("INNER JOIN (#{latest.to_sql}) latest_breadcrumbs ON latest_breadcrumbs.task_id = tasks.id")
       .order("latest_breadcrumbs.created_at DESC", id: :desc)
   }
+  # Every task below `task`, however deep. UNION drops repeats, so even a loop would end.
+  scope :descendants_of, ->(task) {
+    where(<<~SQL.squish, id: task.id)
+      tasks.id IN (
+        WITH RECURSIVE subtree(id) AS (
+          SELECT id FROM tasks WHERE parent_id = :id
+          UNION
+          SELECT tasks.id FROM tasks INNER JOIN subtree ON tasks.parent_id = subtree.id
+        )
+        SELECT id FROM subtree
+      )
+    SQL
+  }
 
   # The description is Markdown written in the rich-text editor; an empty editor saves as nil.
   normalizes :description, with: ->(description) { description.strip.presence }
@@ -42,6 +68,10 @@ class Task < ApplicationRecord
   belongs_to :user
   # Without an area, the task is in the Inbox.
   belongs_to :life_area, optional: true
+  # Tasks nest: a subtask has a parent, which can be a subtask itself, to any depth. Without one, it's at the top.
+  belongs_to :parent, class_name: "Task", optional: true, inverse_of: :subtasks
+  # Deleted ones included; use `kept`. The database lets go of them if the task is ever really removed.
+  has_many :subtasks, class_name: "Task", foreign_key: :parent_id, inverse_of: :parent
   # Discarded items stay hidden. The database deletes them with their task (on_delete: :cascade).
   has_many :checklist_items, -> { kept.order(:position) }, inverse_of: :task
   has_many :time_logs, dependent: :destroy
@@ -68,9 +98,24 @@ class Task < ApplicationRecord
   validate :starts_at_is_not_in_the_past, if: -> { starts_at? && starts_at_changed? }
   validate :life_area_belongs_to_user, if: :life_area_id?
   validate :life_area_is_not_deleted, if: -> { life_area_id? && life_area_id_changed? }
+  validate :parent_belongs_to_user, if: :parent_id?
+  validate :parent_is_not_deleted, if: -> { parent_id? && parent_id_changed? }
+  validate :parent_is_outside_own_subtree, if: -> { parent_id? && parent_id_changed? && persisted? }
 
+  before_validation :inherit_life_area, if: -> { parent && parent_id_changed? && !life_area_id_changed? }
   before_save :return_to_inbox, if: -> { undiscarded? && !is_completed && life_area&.discarded? }
+  after_update :move_subtasks, if: :saved_change_to_life_area_id?
   before_discard :stop_running_session
+  after_discard :discard_subtasks
+  before_undiscard :leave_deleted_parent
+  after_undiscard :restore_subtasks
+
+  # The tasks above this one, from the top of its tree down to its parent.
+  def ancestors
+    return [] unless parent_id?
+
+    Task.find_by_sql([ ANCESTORS_SQL, { parent_id:, max_depth: MAX_DEPTH } ])
+  end
 
   private
     def starts_at_is_not_in_the_past
@@ -86,6 +131,53 @@ class Task < ApplicationRecord
     # Reads like an unknown area: a deleted one takes no more tasks.
     def life_area_is_not_deleted
       errors.add(:life_area, "must exist") if life_area&.discarded? && errors[:life_area].empty?
+    end
+
+    # An unknown task and another user's read the same, as with areas.
+    def parent_belongs_to_user
+      errors.add(:parent, "must exist") if parent&.user_id != user_id
+    end
+
+    def parent_is_not_deleted
+      errors.add(:parent, "must exist") if parent&.discarded? && errors[:parent].empty?
+    end
+
+    # Keeps the tree a tree: a task can't sit below itself.
+    def parent_is_outside_own_subtree
+      return unless parent_id == id || Task.descendants_of(self).exists?(id: parent_id)
+
+      errors.add(:parent, "can't be the task itself or one of its subtasks")
+    end
+
+    # A new subtask goes in its parent's list (an area, or the Inbox), so it shows under it there. A parent left in a
+    # deleted area has no list to share.
+    def inherit_life_area
+      return if parent.user_id != user_id || parent.life_area&.discarded?
+
+      self.life_area = parent.life_area
+    end
+
+    # Subtasks that were in the same list come along, so the tree stays together. Those moved elsewhere on their own
+    # stay where they are.
+    def move_subtasks
+      Task.descendants_of(self).where(life_area_id: life_area_id_before_last_save)
+        .update_all(life_area_id:, updated_at: Time.current)
+    end
+
+    # Deleting a task deletes everything below it. Each subtask is discarded in turn, so its own session ends too.
+    def discard_subtasks
+      subtasks.kept.each(&:discard!)
+    end
+
+    # A subtask brought back on its own, while its parent is still deleted, comes back at the top.
+    def leave_deleted_parent
+      self.parent = nil if parent&.discarded?
+    end
+
+    # Undoing a delete brings back the subtasks it took with it: those deleted at the same time or after, not the ones
+    # deleted on their own before.
+    def restore_subtasks
+      subtasks.discarded.where(discarded_at: discarded_at_before_last_save..).each(&:undiscard!)
     end
 
     # A task reopened or restored after its area was deleted has no list to go back to.
