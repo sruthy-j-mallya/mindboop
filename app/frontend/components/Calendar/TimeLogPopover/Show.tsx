@@ -7,6 +7,7 @@ import useDatePreferences from "@/hooks/useDatePreferences";
 import AnchoredPopover from "../AnchoredPopover";
 import ReadOnlyDetails from "../TaskPopover/ReadOnlyDetails";
 import type { AnchorRect, TimeLogEvent } from "../types";
+import { formatLoggedDuration } from "../utils";
 import { SHOW_POPOVER_CLASS_NAME } from "./constants";
 import useDeleteTimeLogWithUndo from "./useDeleteTimeLogWithUndo";
 import { formatLoggedRange } from "./utils";
@@ -38,7 +39,9 @@ const Show = ({ anchor, event, onClose }: ShowProps) => {
     >
       <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
         <Clock className="size-4 shrink-0" />
-        <span className="flex-1">{formatLoggedRange({ start, end }, timeFormat)}</span>
+        <span className="flex-1">
+          {`${formatLoggedRange({ start, end }, timeFormat)} · ${formatLoggedDuration({ start, end })}`}
+        </span>
         {completedAt && (
           <Button
             aria-label="Delete time log"

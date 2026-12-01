@@ -270,6 +270,7 @@ describe("Calendar", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Logged time" });
     expect(within(dialog).getByRole("heading", { name: "Answer emails" })).toBeInTheDocument();
+    expect(within(dialog).getByText(/ · 30 min$/)).toBeInTheDocument();
     expect(show).not.toHaveBeenCalled();
   });
 
