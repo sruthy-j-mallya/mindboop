@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/apis/axios";
+import routinesApi from "@/apis/routines";
 import tasksApi from "@/apis/tasks";
 import timeLogsApi from "@/apis/time_logs";
 import userPreferencesApi from "@/apis/user_preferences";
@@ -47,6 +48,7 @@ describe("TimeLogPopover", () => {
         timeFormat: "12h",
       },
     });
+    vi.spyOn(routinesApi, "fetchList").mockResolvedValue({ routines: [] });
   });
 
   afterEach(() => {
@@ -129,9 +131,41 @@ describe("TimeLogPopover", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "What did you work on?" }), "design");
 
     expect(
-      await screen.findByRole("button", { name: "Link to Design the landing page" }),
+      await screen.findByRole("button", { name: "Link to task Design the landing page" }),
     ).toBeInTheDocument();
     expect(fetchList).toHaveBeenCalledTimes(1);
     expect(fetchList).toHaveBeenCalledWith(expect.objectContaining({ searchTerm: "design" }));
+  });
+
+  it("offers matching active routines and logs the time on the one picked", async () => {
+    vi.spyOn(routinesApi, "fetchList").mockResolvedValue({
+      routines: [
+        { id: "routine-1", title: "Morning pages", emoji: "📝", archivedAt: null },
+        { id: "routine-2", title: "Morning run", emoji: "🏃", archivedAt: "2026-11-30T10:00:00Z" },
+      ],
+    } as never);
+    vi.spyOn(tasksApi, "fetchList").mockResolvedValue({ tasks: [] } as never);
+    const create = vi.spyOn(timeLogsApi, "create").mockResolvedValue({ timeLog: {} as never });
+    const onClose = vi.fn();
+    renderPopover(onClose);
+
+    await userEvent.type(screen.getByRole("textbox", { name: "What did you work on?" }), "morning");
+    await userEvent.click(await screen.findByRole("button", { name: "Link to routine Morning pages" }));
+
+    expect(screen.queryByRole("button", { name: "Link to routine Morning run" })).not.toBeInTheDocument();
+    expect(screen.getByText("📝 Morning pages")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Log time" }));
+
+    expect(create).toHaveBeenCalledWith(
+      {
+        mode: "manual",
+        routineId: "routine-1",
+        startedAt: RANGE.start.toISOString(),
+        completedAt: RANGE.end.toISOString(),
+      },
+      expect.anything(),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });

@@ -4,7 +4,6 @@ import type { FormEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import type { ApiError } from "@/apis/axios";
-import type { Task } from "@/apis/types";
 import TimePicker from "@/components/commons/SchedulePicker/TimePicker";
 import { toTimeInputValue, withTime } from "@/components/commons/SchedulePicker/utils";
 import { Button } from "@/components/ui/button";
@@ -13,13 +12,18 @@ import { useCreateTimeLog } from "@/hooks/reactQuery/useTimeLogsApi";
 
 import AnchoredPopover from "../AnchoredPopover";
 import type { AnchorRect, TimeRange } from "../types";
-import { INITIAL_FORM_VALUES, TIME_LOG_VALIDATION_SCHEMA, type TimeLogFormValues } from "./constants";
-import TaskSuggestions from "./TaskSuggestions";
+import {
+  INITIAL_FORM_VALUES,
+  TIME_LOG_VALIDATION_SCHEMA,
+  type TimeLogFormValues,
+  type TimeLogLink,
+} from "./constants";
+import Suggestions from "./Suggestions";
 import { buildLogTimePayload, formatLoggedDays } from "./utils";
 
 type TimeLogPopoverProps = { anchor: AnchorRect; range: TimeRange; onClose: () => void };
 
-// Logs time already spent, in the last 24 hours: a title of its own, or a link to an existing task. The times start as
+// Logs time already spent, in the last 24 hours: a title of its own, or a link to a routine or an existing task. The times start as
 // the slots dragged over and can be typed to the minute, to fit beside another session. Leaving the popover saves it;
 // one left empty is dropped. It closes once the log is saved, and stays open with the reason when it's refused (an
 // overlap with another session, say), so the times can be fixed.
@@ -38,11 +42,11 @@ const TimeLogPopover = ({ anchor, range, onClose }: TimeLogPopoverProps) => {
     defaultValues: { ...INITIAL_FORM_VALUES, ...range },
     resolver: zodResolver(TIME_LOG_VALIDATION_SCHEMA),
   });
-  const [title, linkedTask, start, end] = useWatch({ control, name: ["title", "task", "start", "end"] });
+  const [title, link, start, end] = useWatch({ control, name: ["title", "link", "start", "end"] });
 
-  const handleSelectTask = ({ id, title: taskTitle }: Task) => setValue("task", { id, title: taskTitle });
+  const handleSelectLink = (selected: TimeLogLink) => setValue("link", selected);
 
-  const handleUnlink = () => setValue("task", null);
+  const handleUnlink = () => setValue("link", null);
 
   // Each time keeps its own day, so a range across midnight stays across it. A shown "end before start" error is
   // checked again, since either time can fix it; a refusal from the server no longer applies to the new times.
@@ -102,14 +106,14 @@ const TimeLogPopover = ({ anchor, range, onClose }: TimeLogPopoverProps) => {
             </p>
           )}
         </div>
-        {linkedTask ? (
+        {link ? (
           <div className="flex items-center justify-between gap-2 rounded-md bg-accent px-3 py-2 text-sm">
             <span className="truncate">
               <span className="text-muted-foreground">Logged to </span>
-              <span className="font-medium">{linkedTask.title}</span>
+              <span className="font-medium">{link.emoji ? `${link.emoji} ${link.title}` : link.title}</span>
             </span>
             <Button
-              aria-label="Unlink task"
+              aria-label={`Unlink ${link.kind}`}
               size="icon-sm"
               type="button"
               variant="ghost"
@@ -126,7 +130,7 @@ const TimeLogPopover = ({ anchor, range, onClose }: TimeLogPopoverProps) => {
               aria-invalid={!!errors.title}
               aria-label="What did you work on?"
               autoComplete="off"
-              placeholder="Describe it, or search your tasks"
+              placeholder="Describe it, or search routines and tasks"
               {...register("title")}
             />
             {errors.title ? (
@@ -135,13 +139,13 @@ const TimeLogPopover = ({ anchor, range, onClose }: TimeLogPopoverProps) => {
               </p>
             ) : (
               <p className="text-xs text-muted-foreground" id="time-log-title-hint">
-                Log it as typed, or pick a matching task to link the time to it.
+                Log it as typed, or pick a matching routine or task to link the time to it.
               </p>
             )}
-            <TaskSuggestions searchTerm={title} onSelect={handleSelectTask} />
+            <Suggestions searchTerm={title} onSelect={handleSelectLink} />
           </>
         )}
-        <Button className="self-end" disabled={isPending || (!title.trim() && !linkedTask)} type="submit">
+        <Button className="self-end" disabled={isPending || (!title.trim() && !link)} type="submit">
           Log time
         </Button>
       </form>
