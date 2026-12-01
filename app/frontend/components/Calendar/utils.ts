@@ -30,6 +30,7 @@ import { getLifeAreaColor } from "@/components/commons/LifeArea/utils";
 import type { Schedule } from "@/components/commons/ScheduleLabel/types";
 import type { SchedulePayload } from "@/components/commons/SchedulePicker/types";
 import { DEFAULT_WEEK_STARTS_ON, PHONE_LAYOUT_QUERY } from "@/constants";
+import { formatMinutes } from "@/utils";
 import {
   formatDayRange,
   formatLongDate,
@@ -468,7 +469,12 @@ export const unwrapDefault = <T>(module: T | { default: T }): T =>
 export const toLifeAreaColors = (lifeAreas: LifeArea[]) =>
   new Map(lifeAreas.map(({ id, color }) => [id, getLifeAreaColor(color)]));
 
-// An event's class names, and its area's colour (a task's own area, or a time log's task's) when it's in one.
+// How long a session ran, as "36 min" or "1 h 12 min". A session under a minute still reads as one.
+export const formatLoggedDuration = ({ start, end }: TimeRange) =>
+  formatMinutes(Math.max(Math.round((end.getTime() - start.getTime()) / MILLISECONDS_PER_MINUTE), 1));
+
+// An event's class names, and its area's colour (a task's own area, or a time log's task's) when it's in one. A time
+// log also carries its duration, which the time grid shows after its times (calendar.css).
 export const getEventProps = (event: CalendarEvent, lifeAreaColors: Map<string, string>) => {
   const isTask = event.kind === EVENT_KINDS.TASK;
   const lifeAreaId = isTask ? event.task.lifeAreaId : event.timeLog.lifeAreaId;
@@ -476,11 +482,14 @@ export const getEventProps = (event: CalendarEvent, lifeAreaColors: Map<string, 
   const isShort = differenceInMinutes(event.end, event.start) < SHORT_EVENT_MINUTES;
   const kindClassName = isTask ? EVENT_CLASS_NAMES.TASK : EVENT_CLASS_NAMES.TIME_LOG;
   const className = isShort ? `${kindClassName} ${EVENT_CLASS_NAMES.SHORT}` : kindClassName;
-
-  if (!color) return { className };
+  const style = {
+    ...(color && { "--area-color": color }),
+    ...(!isTask && { "--duration": JSON.stringify(formatLoggedDuration(event)) }),
+  } as CSSProperties;
+  const hasStyle = Object.keys(style).length > 0;
 
   return {
-    className: `${className} ${EVENT_CLASS_NAMES.LIFE_AREA}`,
-    style: { "--area-color": color } as CSSProperties,
+    className: color ? `${className} ${EVENT_CLASS_NAMES.LIFE_AREA}` : className,
+    ...(hasStyle && { style }),
   };
 };

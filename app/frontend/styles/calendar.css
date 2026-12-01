@@ -189,6 +189,11 @@ html:has(.calendar) body {
   padding-right: 0;
 }
 
+/* A time log's duration after its times: "9 – 10:12am · 1 h 12 min". `--duration` is set per event (getEventProps). */
+.calendar .rbc-day-slot .calendar-event-time-log .rbc-event-label::after {
+  content: " · " var(--duration);
+}
+
 .calendar .rbc-show-more {
   background: transparent;
   color: var(--primary-text);
