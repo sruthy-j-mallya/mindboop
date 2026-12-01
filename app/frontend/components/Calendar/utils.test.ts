@@ -15,6 +15,7 @@ import {
 } from "./constants";
 import type { CalendarEvent, CalendarView, TimeLogEvent, WheelInput } from "./types";
 import {
+  formatLoggedDuration,
   getBreakBands,
   getCurrentSlotStart,
   getEventProps,
@@ -362,7 +363,7 @@ describe("getEventProps", () => {
     });
     expect(getEventProps(timeLogEvent, lifeAreaColors)).toEqual({
       className: "calendar-event-time-log calendar-event-area",
-      style: { "--area-color": "#3f716e" },
+      style: { "--area-color": "#3f716e", "--duration": '"1 h"' },
     });
   });
 
@@ -371,7 +372,22 @@ describe("getEventProps", () => {
     const eventInNoArea: TimeLogEvent = { ...(timeLogEvent as TimeLogEvent), timeLog: buildTimeLog() };
     expect(getEventProps(eventInNoArea, lifeAreaColors)).toEqual({
       className: "calendar-event-time-log",
+      style: { "--duration": '"1 h"' },
     });
+  });
+});
+
+describe("formatLoggedDuration", () => {
+  it("reads as minutes, or hours and minutes", () => {
+    expect(formatLoggedDuration({ start: at(12, 9), end: at(12, 9, 36) })).toBe("36 min");
+    expect(formatLoggedDuration({ start: at(12, 9), end: at(12, 10, 12) })).toBe("1 h 12 min");
+    expect(formatLoggedDuration({ start: at(12, 23, 30), end: at(13, 1, 30) })).toBe("2 h");
+  });
+
+  it("counts a session under a minute as one", () => {
+    expect(formatLoggedDuration({ start: at(12, 9), end: new Date(at(12, 9).getTime() + 20_000) })).toBe(
+      "1 min",
+    );
   });
 });
 
