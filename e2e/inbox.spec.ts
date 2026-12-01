@@ -197,15 +197,26 @@ test("open a link in a task's title in a new tab, and still edit the title", asy
   await expect(list.getByRole("textbox", { name: `${title} again` })).toBeVisible();
 });
 
+// Opens the open task's "New subtask" row from its menu and adds one.
+const addSubtask = async (page: Page, title: string) => {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Add subtask" }).click();
+  await page.getByRole("menuitem", { name: "New subtask" }).click();
+  await page.getByRole("textbox", { name: "New subtask" }).fill(title);
+  await page.getByRole("textbox", { name: "New subtask" }).press("Enter");
+  await page.getByRole("textbox", { name: "New subtask" }).press("Escape");
+};
+
 test("nest tasks as subtasks, several levels deep, and follow the trail back up", async ({ page }) => {
   await signUp(page);
   await page.getByRole("link", { name: "Tasks", exact: true }).click();
   await addTasks(page, ["Plan the trip"]);
 
-  // A subtask from the pane, listed there and under its task in the list.
+  // Nothing about subtasks shows until there's one, added from the menu.
   await page.getByRole("textbox", { name: "Plan the trip" }).click();
-  await page.getByRole("textbox", { name: "New subtask" }).fill("Book the train");
-  await page.getByRole("textbox", { name: "New subtask" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Plan the trip" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Subtasks" })).toBeHidden();
+  await addSubtask(page, "Book the train");
   const subtaskLink = page.getByRole("link", { name: "Book the train", exact: true });
   await expect(subtaskLink).toBeVisible();
   await expect(
@@ -217,8 +228,7 @@ test("nest tasks as subtasks, several levels deep, and follow the trail back up"
   // One more level down, from the subtask's own pane.
   await subtaskLink.click();
   await expect(page.getByRole("heading", { name: "Book the train" })).toBeVisible();
-  await page.getByRole("textbox", { name: "New subtask" }).fill("Compare fares");
-  await page.getByRole("textbox", { name: "New subtask" }).press("Enter");
+  await addSubtask(page, "Compare fares");
   await expect(
     page
       .getByRole("list", { name: "Subtasks of Book the train" })
@@ -230,11 +240,41 @@ test("nest tasks as subtasks, several levels deep, and follow the trail back up"
   await expect(trail).toContainText("Plan the trip");
   await expect(trail).toContainText("Book the train");
 
-  // The trail leads back to the top of the tree.
+  // The trail leads back to the top of the tree, whose pane opens only the first level.
   await trail.getByRole("link", { name: "Plan the trip" }).click();
   await expect(page.getByRole("heading", { name: "Plan the trip" })).toBeVisible();
+  const paneTree = page.getByRole("region", { name: "Subtasks" });
+  await expect(paneTree.getByRole("link", { name: "Book the train" })).toBeVisible();
+  await expect(paneTree.getByRole("link", { name: "Compare fares" })).toBeHidden();
+  await paneTree.getByRole("button", { name: "Show subtasks of Book the train" }).click();
+  await expect(paneTree.getByRole("link", { name: "Compare fares" })).toBeVisible();
 
   // Closing a task hides its subtasks in the list.
   await page.getByRole("button", { name: "Hide subtasks of Plan the trip" }).click();
-  await expect(page.getByRole("list", { name: "Subtasks of Plan the trip" })).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Book the train" })).toBeHidden();
+});
+
+test("move an existing task under another, then undo it", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("link", { name: "Tasks", exact: true }).click();
+  await addTasks(page, ["Plan the trip", "Book the train"]);
+
+  await page.getByRole("textbox", { name: "Book the train" }).click();
+  await expect(page.getByRole("heading", { name: "Book the train" })).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Move under a task…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move “Book the train” under…" });
+  await dialog.getByRole("combobox", { name: "Search tasks" }).fill("trip");
+  await dialog.getByRole("option", { name: /Plan the trip/ }).click();
+
+  await expect(page.getByRole("navigation", { name: "Parent tasks" })).toContainText("Plan the trip");
+  await expect(
+    page
+      .getByRole("list", { name: "Subtasks of Plan the trip" })
+      .getByRole("textbox", { name: "Book the train" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("navigation", { name: "Parent tasks" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Hide subtasks of Plan the trip" })).toBeHidden();
 });

@@ -75,6 +75,8 @@ export type TaskFilters = {
   parentId?: string;
   // Only the top of the tree: tasks whose parent isn't listed with them.
   isTopLevel?: boolean;
+  // Leaves out that task and everything below it: the tasks it can't be moved under.
+  excludeSubtreeOf?: string;
 };
 
 export type TaskListParams = TaskFilters & { page?: number };

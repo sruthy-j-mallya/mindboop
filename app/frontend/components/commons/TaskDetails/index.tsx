@@ -15,7 +15,7 @@ import useRenameTask from "@/hooks/useRenameTask";
 
 import DueDatePicker from "./DueDatePicker";
 import StartTaskButton from "./StartTaskButton";
-import Subtasks from "./Subtasks";
+import SubtaskTree from "./SubtaskTree";
 import TaskActionsMenu from "./TaskActionsMenu";
 import TaskEstimatePicker from "./TaskEstimatePicker";
 import TaskLifeAreaPicker from "./TaskLifeAreaPicker";
@@ -43,12 +43,17 @@ const TaskDetails = ({
   onRemoved,
 }: TaskDetailsProps) => {
   const [stepDraft, setStepDraft] = useState<Draft | null>(null);
+  const [isAddingSubtask, setIsAddingSubtask] = useState(false);
   const { completeTask, isCompleting, error: completeError } = useCompleteTask(task, onRemoved);
   const { title, renameTask, error: renameError } = useRenameTask(task);
   const error = completeError ?? renameError;
 
   // A row that's already open keeps its place rather than being replaced.
   const handleAddStep = () => setStepDraft((draft) => draft ?? NEW_STEP_DRAFT);
+
+  const handleAddSubtask = () => setIsAddingSubtask(true);
+
+  const handleAddingSubtaskEnd = () => setIsAddingSubtask(false);
 
   // Lined up with the title's text.
   const meta = (
@@ -99,8 +104,10 @@ const TaskDetails = ({
             <div className="flex shrink-0 items-center gap-1">
               <TaskActionsMenu
                 canDelete={!isOnTimer}
+                canNest={!isOnTimer}
                 task={task}
                 onAddStep={handleAddStep}
+                onAddSubtask={handleAddSubtask}
                 onDeleted={onRemoved}
               />
               {!isOnTimer && <StartTaskButton task={task} />}
@@ -116,7 +123,13 @@ const TaskDetails = ({
         <TaskSteps draft={stepDraft} task={task} onDraftChange={setStepDraft} />
       </div>
       {/* The Timer is about the task on the clock, so its subtasks are left to its pane. */}
-      {!isOnTimer && <Subtasks task={task} />}
+      {!isOnTimer && (
+        <SubtaskTree
+          isAddingSubtask={isAddingSubtask}
+          task={task}
+          onAddingSubtaskEnd={handleAddingSubtaskEnd}
+        />
+      )}
       {/* Where to pick the task back up, above the description so it's the first thing seen when returning to it. */}
       <Breadcrumbs breadcrumbs={task.breadcrumbs} />
       <TaskDescription task={task} />

@@ -1,6 +1,8 @@
 module Tasks
   class FilterService
-    FILTERS = %i[ is_completed search_term is_searching_details life_area_id is_in_inbox parent_id is_top_level ].freeze
+    FILTERS = %i[
+      is_completed search_term is_searching_details life_area_id is_in_inbox parent_id is_top_level exclude_subtree_of
+    ].freeze
 
     def initialize(scope, filters)
       @scope = scope
@@ -13,6 +15,7 @@ module Tasks
       scope = filter_by_inbox(scope)
       scope = filter_by_life_area(scope)
       scope = filter_by_parent(scope)
+      scope = filter_by_subtree(scope)
       scope = filter_by_search_term(scope)
       filter_by_top_level(scope)
     end
@@ -44,6 +47,14 @@ module Tasks
         return scope if @filters[:parent_id].blank?
 
         scope.where(parent_id: @filters[:parent_id])
+      end
+
+      # Leaves out a task and everything below it: the tasks it can't be moved under without making a loop.
+      def filter_by_subtree(scope)
+        return scope if @filters[:exclude_subtree_of].blank?
+
+        task = Task.new(id: @filters[:exclude_subtree_of])
+        scope.where.not(id: task.id).where.not(id: Task.descendants_of(task).select(:id))
       end
 
       # The top of the tree in a list: tasks whose parent isn't in the same list. Last, so it sees every other filter. A

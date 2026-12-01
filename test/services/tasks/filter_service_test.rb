@@ -66,6 +66,13 @@ class Tasks::FilterServiceTest < ActiveSupport::TestCase
     assert_equal [ task_in_area ], filter(life_area_id: life_area.id).to_a
   end
 
+  def test_that_a_task_and_its_subtree_can_be_left_out
+    subtask = create(:task, user: @open_task.user, parent: @open_task)
+    create(:task, user: @open_task.user, parent: subtask)
+
+    assert_equal [ @completed_task ], filter(exclude_subtree_of: @open_task.id).to_a
+  end
+
   private
     def filter(filters)
       Tasks::FilterService.new(Task.all, filters).process
