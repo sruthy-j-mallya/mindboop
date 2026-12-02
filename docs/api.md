@@ -35,7 +35,7 @@ Every error response has one shape:
 | GET    | `/api/tasks`                                               | `page`, `is_completed`, `search_term`, `is_searching_details`, `is_in_inbox`, `life_area_id`, `parent_id`, `is_top_level`, `exclude_subtree_of` (opt.) | 200 `{ tasks, … }`                  |
 | GET    | `/api/tasks/:id`                                           | –                                                                                                                                                      | 200 `{ task }`                      |
 | POST   | `/api/tasks`                                               | Task fields (`title` required)                                                                                                                         | 201 `{ task }`                      |
-| PATCH  | `/api/tasks/:id`                                           | Task fields                                                                                                                                            | 200 `{ task }`                      |
+| PATCH  | `/api/tasks/:id`                                           | Task fields, `before_id` or `after_id` (opt.)                                                                                                          | 200 `{ task }`                      |
 | DELETE | `/api/tasks/:id`                                           | –                                                                                                                                                      | 204, soft delete                    |
 | POST   | `/api/tasks/:task_id/restoration`                          | –                                                                                                                                                      | 201 `{ task }`, undoes delete       |
 | POST   | `/api/tasks/:task_id/checklist_items`                      | `title`, `is_completed`, `position` (optional)                                                                                                         | 201 `{ task }`                      |
@@ -125,7 +125,7 @@ literally). A blank one is ignored. It combines with the other filters and pagin
 task picker, and the Calendar's time log popover to link a task). With `is_searching_details=true` it also matches
 descriptions (their Markdown) and the titles of undeleted checklist items (the global search).
 
-`parent_id` lists only the subtasks of that task, one level down. `is_top_level=true` lists only the top of the tree: tasks
+`parent_id` lists only the subtasks of that task, one level down, in the order the user put them in. `is_top_level=true` lists only the top of the tree: tasks
 whose parent isn't in the same list (after every other filter), so an open subtask of a completed task, or of a task in
 another area, still shows. The Inbox and area lists ask for it, and load each task's subtasks with `parent_id` and the
 same filters. `exclude_subtree_of` leaves out that task and every task below it: the tasks it can't be moved under (the
@@ -144,6 +144,11 @@ A new subtask (or one given a new parent) goes in its parent's area unless `life
 another area moves the subtasks that were in its old area with it. Deleting a task deletes all its subtasks; restoring it
 brings back those deleted with it (not those deleted on their own before). A subtask restored while its parent is still
 deleted comes back at the top. Completing a task doesn't complete its subtasks.
+
+A task's subtasks keep an order the user sets. A new subtask, or a task given a new parent, goes last there. On update,
+`before_id` puts the task just before another task under the same parent (after any `parent_id` change in the same
+request), and `after_id` just after it. A task under another parent is a 422, "Can only be placed beside a task under the
+same parent", and nothing in the request is saved. Top-level tasks have an order too, but their lists are sorted by date.
 
 Every `task` includes `parent_id`, `subtasks_count` (its undeleted subtasks, one level down) and `open_subtasks_count`
 (those not completed). A task returned on its own (show, create, update, restore and the checklist item endpoints) also

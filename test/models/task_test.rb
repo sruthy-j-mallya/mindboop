@@ -338,4 +338,36 @@ class TaskTest < ActiveSupport::TestCase
     assert_nil subtask.reload.parent_id
     assert @task.reload.discarded?
   end
+  def test_that_subtasks_are_positioned_in_the_order_they_are_added
+    first = create(:task, user: @task.user, parent: @task)
+    second = create(:task, user: @task.user, parent: @task)
+
+    assert_equal [ first, second ], @task.subtasks.in_position_order.to_a
+  end
+
+  def test_that_a_task_moved_under_a_parent_goes_last_there
+    existing = create(:task, user: @task.user, parent: @task)
+    moved = create(:task, user: @task.user)
+
+    moved.update!(parent: @task)
+
+    assert_equal [ existing, moved ], @task.subtasks.in_position_order.to_a
+  end
+
+  def test_that_a_subtask_can_be_moved_before_or_after_a_sibling
+    first, second, third = Array.new(3) { create(:task, user: @task.user, parent: @task) }
+
+    third.move_beside!(first.id)
+    assert_equal [ third, first, second ], @task.subtasks.in_position_order.to_a
+
+    third.reload.move_beside!(second.id, after: true)
+    assert_equal [ first, second, third ], @task.subtasks.in_position_order.to_a
+  end
+
+  def test_that_a_task_cannot_be_moved_beside_one_under_another_parent
+    subtask = create(:task, user: @task.user, parent: @task)
+    elsewhere = create(:task, user: @task.user)
+
+    assert_raises(ActiveRecord::RecordInvalid) { subtask.move_beside!(elsewhere.id) }
+  end
 end

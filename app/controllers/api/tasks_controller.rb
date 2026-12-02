@@ -17,7 +17,10 @@ module Api
     end
 
     def update
-      @task.update!(task_params)
+      Task.transaction do
+        @task.update!(task_params)
+        place_task
+      end
       render :show
     end
 
@@ -33,11 +36,22 @@ module Api
         only_deleted? ? tasks.discarded : tasks.kept
       end
 
-      # A list of only deleted or completed tasks is for finding one again, so the latest comes first.
+      # A list of only deleted or completed tasks is for finding one again, so the latest comes first. A task's subtasks
+      # are in the order the user put them in; other lists are by date.
       def in_order(tasks)
         return tasks.by_latest_deletion if only_deleted?
+        return tasks.by_latest_change if only_completed?
 
-        only_completed? ? tasks.by_latest_change : tasks.by_due_date
+        params[:parent_id].present? ? tasks.in_position_order : tasks.by_due_date
+      end
+
+      # Puts the task just before or after another under the same parent, once it's under the parent it's moved to.
+      def place_task
+        if params[:before_id].present?
+          @task.move_beside!(params[:before_id])
+        elsif params[:after_id].present?
+          @task.move_beside!(params[:after_id], after: true)
+        end
       end
 
       def only_deleted?

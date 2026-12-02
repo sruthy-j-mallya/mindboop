@@ -58,7 +58,9 @@ const DraftRow = ({ parentId, onClose }: DraftRowProps) => {
   return (
     <li className="flex flex-col">
       <div className="flex items-center gap-2 rounded-md py-1 pr-2">
-        <span aria-hidden className="size-6 shrink-0" />
+        {/* Hold the handle's and chevron's places, so the new row lines up with the saved ones. */}
+        <span aria-hidden className="-mr-2 w-4 shrink-0" />
+        <span aria-hidden className="-ml-1 size-6 shrink-0" />
         <Checkbox disabled aria-hidden tabIndex={-1} />
         <input
           autoFocus

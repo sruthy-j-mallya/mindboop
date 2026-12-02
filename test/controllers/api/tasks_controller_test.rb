@@ -698,4 +698,40 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
     assert_response :no_content
     assert subtask.reload.discarded?
   end
+  def test_that_index_lists_a_tasks_subtasks_in_their_order
+    later = create(:task, user: @user, parent: @task, starts_at: 2.days.from_now)
+    sooner = create(:task, user: @user, parent: @task, starts_at: 1.day.from_now)
+    sign_in @user
+
+    get api_tasks_path, params: { parent_id: @task.id }
+
+    assert_equal [ later.id, sooner.id ], response.parsed_body["tasks"].pluck("id")
+  end
+
+  def test_that_update_puts_a_subtask_before_or_after_a_sibling
+    first, second = Array.new(2) { create(:task, user: @user, parent: @task) }
+    moved = create(:task, user: @user)
+    sign_in @user
+
+    patch api_task_path(moved), params: { parent_id: @task.id, before_id: first.id }, as: :json
+
+    assert_response :ok
+    assert_equal [ moved, first, second ], @task.subtasks.in_position_order.to_a
+
+    patch api_task_path(moved), params: { after_id: second.id }, as: :json
+
+    assert_equal [ first, second, moved ], @task.subtasks.in_position_order.to_a
+  end
+
+  def test_that_update_rejects_placing_a_task_beside_one_under_another_parent
+    subtask = create(:task, user: @user, parent: @task)
+    sign_in @user
+
+    patch api_task_path(subtask), params: { parent_id: nil, before_id: create(:task, user: @user, parent: @task).id },
+      as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "Can only be placed beside a task under the same parent", response.parsed_body["error"]
+    assert_equal @task.id, subtask.reload.parent_id
+  end
 end

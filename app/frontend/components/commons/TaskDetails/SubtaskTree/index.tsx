@@ -15,7 +15,7 @@ const SubtaskTree = ({ task, isAddingSubtask, onAddingSubtaskEnd }: SubtaskTreeP
     <section aria-label="Subtasks">
       {/* Pulled left so the checkboxes line up with the steps' above. */}
       <Level
-        className="-ml-3"
+        className="-ml-6"
         draft={isAddingSubtask && <DraftRow parentId={task.id} onClose={onAddingSubtaskEnd} />}
         parent={task}
       />

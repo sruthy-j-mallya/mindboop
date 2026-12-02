@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { addSteps, signupTokenFor } from "./helpers";
 
@@ -277,4 +277,118 @@ test("move an existing task under another, then undo it", async ({ page }) => {
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("navigation", { name: "Parent tasks" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Hide subtasks of Plan the trip" })).toBeHidden();
+});
+
+// The row around a task's title in the list, which takes dropped tasks.
+const taskRow = (page: Page, title: string) =>
+  page
+    .getByRole("textbox", { name: title, exact: true })
+    .locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' group ')][1]");
+
+// Drags a task by its handle onto a row with the mouse, in small steps, as dnd-kit only starts a drag once the pointer
+// has moved a little: into the row's middle, or onto its top edge to go beside it.
+const dragTask = async (page: Page, title: string, onto: Locator, place: "inside" | "beside") => {
+  await page.getByRole("textbox", { name: title, exact: true }).hover();
+  await page.getByRole("button", { name: `Move ${title}` }).hover();
+  await page.mouse.down();
+  const box = await onto.boundingBox();
+  if (!box) throw new Error("No row to drop on");
+  const y = place === "inside" ? box.y + box.height / 2 : box.y + 3;
+  await page.mouse.move(box.x + box.width / 2, y, { steps: 12 });
+  await page.mouse.up();
+};
+
+test("nest tasks and move them between levels by dragging", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("link", { name: "Tasks", exact: true }).click();
+  await addTasks(page, ["Plan the trip", "Book the train", "Pack the bag"]);
+
+  // Into a row: a subtask of it, and of a subtask, a level further down.
+  await dragTask(page, "Book the train", taskRow(page, "Plan the trip"), "inside");
+  await expect(page.getByText("Moved “Book the train” under “Plan the trip”")).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Subtasks of Plan the trip" })
+      .getByRole("textbox", { name: "Book the train" }),
+  ).toBeVisible();
+
+  await dragTask(page, "Pack the bag", taskRow(page, "Book the train"), "inside");
+  await expect(
+    page
+      .getByRole("list", { name: "Subtasks of Book the train" })
+      .getByRole("textbox", { name: "Pack the bag" }),
+  ).toBeVisible();
+
+  // Beside a row: up a level, next to it, then back to the top beside a top-level row.
+  await dragTask(page, "Pack the bag", taskRow(page, "Book the train"), "beside");
+  await expect(page.getByText("Moved “Pack the bag” under “Plan the trip”")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Subtasks of Book the train" })).toBeHidden();
+
+  await dragTask(page, "Pack the bag", taskRow(page, "Plan the trip"), "beside");
+  await expect(page.getByText("Moved “Pack the bag” to the top")).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Subtasks of Plan the trip" })
+      .getByRole("textbox", { name: "Pack the bag" }),
+  ).toBeHidden();
+
+  // A task can't go under one of its own subtasks.
+  await dragTask(page, "Plan the trip", taskRow(page, "Book the train"), "inside");
+  await expect(page.getByRole("textbox", { name: "Plan the trip" })).toBeVisible();
+  await expect(page.getByText(/Moved “Plan the trip”/)).toBeHidden();
+});
+
+test("put subtasks in order by dragging, in the pane and in the list", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("link", { name: "Tasks", exact: true }).click();
+  await addTasks(page, ["Plan the trip"]);
+  await page.getByRole("textbox", { name: "Plan the trip" }).click();
+  await expect(page.getByRole("heading", { name: "Plan the trip" })).toBeVisible();
+
+  // Added in turn, they're listed in that order.
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Add subtask" }).click();
+  await page.getByRole("menuitem", { name: "New subtask" }).click();
+  const input = page.getByRole("textbox", { name: "New subtask" });
+  const paneTree = page.getByRole("region", { name: "Subtasks" });
+  for (const title of ["Book the train", "Pack the bag", "Water the plants"]) {
+    await input.fill(title);
+    await input.press("Enter");
+    await expect(paneTree.getByRole("link", { name: title })).toBeVisible();
+  }
+  await input.press("Escape");
+  const paneOrder = paneTree.getByRole("link");
+  await expect(paneOrder).toHaveText(["Book the train", "Pack the bag", "Water the plants"]);
+
+  // In the pane, by a subtask's handle.
+  await paneTree.getByRole("link", { name: "Water the plants" }).hover();
+  await paneTree.getByRole("button", { name: "Reorder Water the plants" }).hover();
+  await page.mouse.down();
+  const first = await paneTree.getByRole("link", { name: "Book the train" }).boundingBox();
+  if (!first) throw new Error("No subtask to drop on");
+  await page.mouse.move(first.x + 20, first.y + first.height / 2 - 4, { steps: 12 });
+  await page.mouse.up();
+  await expect(paneOrder).toHaveText(["Water the plants", "Book the train", "Pack the bag"]);
+
+  // In the list, onto the bottom edge of another subtask.
+  const listTitles = () =>
+    page
+      .getByRole("list", { name: "Subtasks of Plan the trip" })
+      .first()
+      .getByRole("textbox")
+      .evaluateAll((fields) => fields.map((field) => (field as HTMLTextAreaElement).value));
+  await expect.poll(listTitles).toEqual(["Water the plants", "Book the train", "Pack the bag"]);
+  await page.getByRole("textbox", { name: "Water the plants", exact: true }).first().hover();
+  await page.getByRole("button", { name: "Move Water the plants" }).hover();
+  await page.mouse.down();
+  const last = await taskRow(page, "Pack the bag").boundingBox();
+  if (!last) throw new Error("No row to drop on");
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height - 3, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.getByText("Moved “Water the plants” below “Pack the bag”")).toBeVisible();
+  await expect.poll(listTitles).toEqual(["Book the train", "Pack the bag", "Water the plants"]);
+
+  // The order is kept.
+  await page.reload();
+  await expect(paneOrder).toHaveText(["Book the train", "Pack the bag", "Water the plants"]);
 });

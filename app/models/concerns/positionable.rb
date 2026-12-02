@@ -1,10 +1,11 @@
-# Keeps a model's records in an order the user sets, within their owner's list (`positioned_within :task_id`). Needs a
-# `position` column and Discard.
+# Keeps a model's records in an order the user sets, within their owner's list (`positioned_within :task_id`, or several
+# keys for a list owned by more than one, as `positioned_within :user_id, :parent_id`). Needs a `position` column and
+# Discard.
 module Positionable
   extend ActiveSupport::Concern
 
   included do
-    class_attribute :position_owner_key, instance_accessor: false
+    class_attribute :position_owner_keys, instance_accessor: false
 
     scope :in_position_order, -> { order(:position, :created_at, :id) }
 
@@ -12,8 +13,8 @@ module Positionable
   end
 
   class_methods do
-    def positioned_within(owner_key)
-      self.position_owner_key = owner_key
+    def positioned_within(*owner_keys)
+      self.position_owner_keys = owner_keys
     end
   end
 
@@ -37,8 +38,7 @@ module Positionable
 
   private
     def position_siblings
-      owner_key = self.class.position_owner_key
-      self.class.where(owner_key => self[owner_key])
+      self.class.where(self.class.position_owner_keys.index_with { |key| self[key] })
     end
 
     # Runs at save time, not validation, because nested records are validated before their owner exists.

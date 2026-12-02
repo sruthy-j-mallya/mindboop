@@ -22,7 +22,10 @@ const useDroppedOrder = <Item extends { id: string }>(items: Item[]) => {
     setDroppedOrder({ ids: ids.toSpliced(position, 0, id), listedIds });
   };
 
-  return [orderedItems, showMove] as const;
+  // Puts the listed order back, for a move that failed without changing the list.
+  const clearMove = () => setDroppedOrder(null);
+
+  return [orderedItems, showMove, clearMove] as const;
 };
 
 export default useDroppedOrder;

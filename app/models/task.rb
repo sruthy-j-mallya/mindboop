@@ -1,5 +1,10 @@
 class Task < ApplicationRecord
   include Discard::Model
+  include Positionable
+
+  # A task's subtasks are in the order the user puts them in. Each user's top-level tasks have positions too, though
+  # their lists are sorted by date.
+  positioned_within :user_id, :parent_id
 
   MAX_DESCRIPTION_LENGTH = 10_000
   MAX_ESTIMATED_MINUTES = 24 * 60
@@ -103,7 +108,9 @@ class Task < ApplicationRecord
   validate :parent_is_outside_own_subtree, if: -> { parent_id? && parent_id_changed? && persisted? }
 
   before_validation :inherit_life_area, if: -> { parent && parent_id_changed? && !life_area_id_changed? }
+  before_validation :lock_parent, if: -> { parent_id? && parent_id_changed? }
   before_save :return_to_inbox, if: -> { undiscarded? && !is_completed && life_area&.discarded? }
+  before_update :place_last_under_new_parent, if: :parent_id_changed?
   after_update :move_subtasks, if: :saved_change_to_life_area_id?
   before_discard :stop_running_session
   after_discard :discard_subtasks
@@ -115,6 +122,18 @@ class Task < ApplicationRecord
     return [] unless parent_id?
 
     Task.find_by_sql([ ANCESTORS_SQL, { parent_id:, max_depth: MAX_DEPTH } ])
+  end
+
+  # Puts the task just before (or after) another task under the same parent, or at the top with it.
+  def move_beside!(sibling_id, after: false)
+    ids = position_siblings.kept.where.not(id:).in_position_order.pluck(:id)
+    index = ids.index(sibling_id)
+    if index.nil?
+      errors.add(:base, "Can only be placed beside a task under the same parent")
+      raise ActiveRecord::RecordInvalid, self
+    end
+
+    move_to!(after ? index + 1 : index)
   end
 
   private
@@ -178,6 +197,17 @@ class Task < ApplicationRecord
     # deleted on their own before.
     def restore_subtasks
       subtasks.discarded.where(discarded_at: discarded_at_before_last_save..).each(&:undiscard!)
+    end
+
+    # Subtasks added under the same parent at once take turns, so two can't work out the same position. Runs inside the
+    # save's transaction.
+    def lock_parent
+      Task.lock.where(id: parent_id).pluck(:id)
+    end
+
+    # A task moved under another parent (or to the top) goes after the tasks already there, until it's placed.
+    def place_last_under_new_parent
+      self.position = (position_siblings.where.not(id:).maximum(:position) || -1) + 1
     end
 
     # A task reopened or restored after its area was deleted has no list to go back to.

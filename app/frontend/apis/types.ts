@@ -116,7 +116,12 @@ export type ChecklistItemPayload = Pick<ChecklistItem, "title"> & Partial<Pick<C
 
 export type CreateTaskPayload = TaskFields & { checklistItemsAttributes?: ChecklistItemPayload[] };
 
-export type UpdateTaskPayload = Partial<TaskFields> & Pick<Task, "id">;
+// Where a task goes among the others under its parent: just before or just after one of them.
+export type TaskPlace = { beforeId: string } | { afterId: string };
+
+export type UpdateTaskPayload = Partial<TaskFields> &
+  Pick<Task, "id"> &
+  Partial<{ beforeId: string; afterId: string }>;
 
 // The modes a session can be started in, on the Timer.
 export type StartableTimeLogMode = "timer" | "stopwatch";
