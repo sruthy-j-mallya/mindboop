@@ -369,6 +369,52 @@ class TaskTest < ActiveSupport::TestCase
     assert_nil subtask.reload.parent_id
     assert @task.reload.discarded?
   end
+  def test_that_completing_a_task_completes_its_open_subtasks
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+
+    @task.update!(is_completed: true)
+
+    assert subtask.reload.is_completed
+    assert sub_subtask.reload.is_completed
+    assert_equal @task.reload.completed_at, subtask.completed_at
+  end
+
+  def test_that_completing_a_task_leaves_its_deleted_subtasks_open
+    deleted = create(:task, user: @task.user, parent: @task, discarded_at: 1.day.ago)
+
+    @task.update!(is_completed: true)
+
+    assert_not deleted.reload.is_completed
+  end
+
+  def test_that_reopening_a_task_reopens_only_the_subtasks_completed_with_it
+    completed_before = create(:task, user: @task.user, parent: @task, is_completed: true)
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+    @task.update!(is_completed: true)
+
+    @task.reload.update!(is_completed: false)
+
+    assert_not subtask.reload.is_completed
+    assert_not sub_subtask.reload.is_completed
+    assert_nil subtask.completed_at
+    assert completed_before.reload.is_completed
+  end
+
+  def test_that_a_task_reopened_after_its_area_was_deleted_takes_its_reopened_subtasks_to_the_inbox
+    life_area = create(:life_area)
+    task = create(:task, user: life_area.user, life_area:)
+    subtask = create(:task, user: life_area.user, parent: task)
+    task.update!(is_completed: true)
+    life_area.discard!
+
+    task.reload.update!(is_completed: false)
+
+    assert_nil subtask.reload.life_area_id
+    assert_not subtask.is_completed
+  end
+
   def test_that_subtasks_are_positioned_in_the_order_they_are_added
     first = create(:task, user: @task.user, parent: @task)
     second = create(:task, user: @task.user, parent: @task)

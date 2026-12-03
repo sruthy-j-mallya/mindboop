@@ -721,6 +721,24 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ later.id, sooner.id ], response.parsed_body["tasks"].pluck("id")
   end
 
+  def test_that_update_completes_open_subtasks_and_undo_reopens_only_those
+    completed_before = create(:task, user: @user, parent: @task, is_completed: true)
+    subtask = create(:task, user: @user, parent: @task)
+    sign_in @user
+
+    patch api_task_path(@task), params: { is_completed: true }, as: :json
+
+    assert_response :ok
+    assert_equal 0, response.parsed_body.dig("task", "open_subtasks_count")
+    assert subtask.reload.is_completed
+
+    patch api_task_path(@task), params: { is_completed: false }, as: :json
+
+    assert_equal 1, response.parsed_body.dig("task", "open_subtasks_count")
+    assert_not subtask.reload.is_completed
+    assert completed_before.reload.is_completed
+  end
+
   def test_that_update_puts_a_subtask_before_or_after_a_sibling
     first, second = Array.new(2) { create(:task, user: @user, parent: @task) }
     moved = create(:task, user: @user)

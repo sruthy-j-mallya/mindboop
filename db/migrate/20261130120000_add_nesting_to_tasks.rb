@@ -1,4 +1,4 @@
-class AddParentAndPositionToTasks < ActiveRecord::Migration[8.1]
+class AddNestingToTasks < ActiveRecord::Migration[8.1]
   def change
     # A subtask points at the task it's part of. Tasks are soft-deleted, so the database only steps in if a parent is
     # really removed: its subtasks then stand on their own.
@@ -20,5 +20,12 @@ class AddParentAndPositionToTasks < ActiveRecord::Migration[8.1]
     end
     change_column_null :tasks, :position, false
     add_index :tasks, %i[ parent_id position ]
+
+    # When the task was completed. Completing a task completes its open subtasks at the same moment, so reopening it
+    # reopens just those. Tasks completed before take their last change.
+    add_column :tasks, :completed_at, :datetime
+    reversible do |direction|
+      direction.up { execute "UPDATE tasks SET completed_at = updated_at WHERE is_completed" }
+    end
   end
 end

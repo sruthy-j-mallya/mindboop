@@ -292,6 +292,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_170000) do
     t.uuid "life_area_id"
     t.uuid "parent_id"
     t.integer "position", null: false
+    t.datetime "completed_at"
     t.index ["discarded_at"], name: "index_tasks_on_discarded_at"
     t.index ["is_completed"], name: "index_tasks_on_is_completed"
     t.index ["life_area_id"], name: "index_tasks_on_life_area_id"

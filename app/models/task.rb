@@ -111,8 +111,11 @@ class Task < ApplicationRecord
   before_validation :leave_parent_in_other_area, if: -> { parent_id? && !parent_id_changed? && life_area_id_changed? }
   before_validation :lock_parent, if: -> { parent_id? && parent_id_changed? }
   before_save :return_to_inbox, if: -> { undiscarded? && !is_completed && life_area&.discarded? }
+  before_save :stamp_completion, if: :is_completed_changed?
   before_update :place_last_under_new_parent, if: :parent_id_changed?
   after_update :move_subtasks, if: :saved_change_to_life_area_id?
+  after_update :complete_subtasks, if: -> { saved_change_to_is_completed?(to: true) }
+  after_update :reopen_subtasks_completed_with_it, if: -> { saved_change_to_is_completed?(to: false) }
   before_discard :stop_running_session
   after_discard :discard_subtasks
   before_undiscard :leave_deleted_parent
@@ -186,6 +189,27 @@ class Task < ApplicationRecord
     # The whole tree below a task moves with it, deleted subtasks too, so a restored one comes back beside its parent.
     def move_subtasks
       Task.descendants_of(self).update_all(life_area_id:, updated_at: Time.current)
+    end
+
+    def stamp_completion
+      self.completed_at = is_completed ? Time.current : nil
+    end
+
+    # Completing a task completes the open subtasks below it, however deep, at the same moment.
+    def complete_subtasks
+      Task.descendants_of(self).kept.where(is_completed: false)
+        .update_all(is_completed: true, completed_at:, updated_at: Time.current)
+      subtasks.reset
+    end
+
+    # Reopening (or undoing) a completion reopens the subtasks it completed, not those completed on their own before.
+    def reopen_subtasks_completed_with_it
+      completed_at = completed_at_before_last_save
+      return if completed_at.nil?
+
+      Task.descendants_of(self).kept.where(is_completed: true, completed_at:)
+        .update_all(is_completed: false, completed_at: nil, updated_at: Time.current)
+      subtasks.reset
     end
 
     # Deleting a task deletes everything below it. Each subtask is discarded in turn, so its own session ends too.

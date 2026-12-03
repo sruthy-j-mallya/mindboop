@@ -144,7 +144,8 @@ A task and its subtasks share one area (or the Inbox). A new subtask (or one giv
 area, whatever `life_area_id` is sent with it. Moving a task to another area moves every task below it too. Moving a
 subtask on its own to another area takes it out of its parent: it goes to the top there, with its own subtasks. Deleting a task deletes all its subtasks; restoring it
 brings back those deleted with it (not those deleted on their own before). A subtask restored while its parent is still
-deleted comes back at the top. Completing a task doesn't complete its subtasks.
+deleted comes back at the top. Completing a task completes its open subtasks at every depth; reopening it reopens only
+those it completed, not those completed on their own before.
 
 A task's subtasks keep an order the user sets. A new subtask, or a task given a new parent, goes last there. On update,
 `before_id` puts the task just before another task under the same parent (after any `parent_id` change in the same
