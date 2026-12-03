@@ -643,6 +643,19 @@ class Api::TasksControllerTest < ActionDispatch::IntegrationTest
     assert_nil subtask.reload.parent_id
   end
 
+  def test_that_moving_a_subtask_to_another_area_takes_it_to_the_top
+    subtask = create(:task, user: @user, parent: @task)
+    life_area = create(:life_area, user: @user)
+    sign_in @user
+
+    patch api_task_path(subtask), params: { life_area_id: life_area.id }, as: :json
+
+    assert_response :ok
+    assert_nil response.parsed_body.dig("task", "parent_id")
+    assert_empty response.parsed_body.dig("task", "ancestors")
+    assert_equal life_area, subtask.reload.life_area
+  end
+
   def test_that_show_returns_the_ancestors_from_the_top_down
     subtask = create(:task, user: @user, parent: @task)
     sub_subtask = create(:task, user: @user, parent: subtask)

@@ -140,8 +140,9 @@ Tasks nest to any depth: `parent_id` makes a task a subtask of another, and `nul
 must be one of the user's undeleted tasks (otherwise a 422, "Parent must exist"), and can't be the task itself or one of
 its subtasks (a 422, "Parent can't be the task itself or one of its subtasks").
 
-A new subtask (or one given a new parent) goes in its parent's area unless `life_area_id` is sent with it. Moving a task to
-another area moves the subtasks that were in its old area with it. Deleting a task deletes all its subtasks; restoring it
+A task and its subtasks share one area (or the Inbox). A new subtask (or one given a new parent) goes in its parent's
+area, whatever `life_area_id` is sent with it. Moving a task to another area moves every task below it too. Moving a
+subtask on its own to another area takes it out of its parent: it goes to the top there, with its own subtasks. Deleting a task deletes all its subtasks; restoring it
 brings back those deleted with it (not those deleted on their own before). A subtask restored while its parent is still
 deleted comes back at the top. Completing a task doesn't complete its subtasks.
 

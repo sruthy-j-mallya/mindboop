@@ -107,7 +107,8 @@ class Task < ApplicationRecord
   validate :parent_is_not_deleted, if: -> { parent_id? && parent_id_changed? }
   validate :parent_is_outside_own_subtree, if: -> { parent_id? && parent_id_changed? && persisted? }
 
-  before_validation :inherit_life_area, if: -> { parent && parent_id_changed? && !life_area_id_changed? }
+  before_validation :inherit_life_area, if: -> { parent && parent_id_changed? }
+  before_validation :leave_parent_in_other_area, if: -> { parent_id? && !parent_id_changed? && life_area_id_changed? }
   before_validation :lock_parent, if: -> { parent_id? && parent_id_changed? }
   before_save :return_to_inbox, if: -> { undiscarded? && !is_completed && life_area&.discarded? }
   before_update :place_last_under_new_parent, if: :parent_id_changed?
@@ -168,19 +169,23 @@ class Task < ApplicationRecord
       errors.add(:parent, "can't be the task itself or one of its subtasks")
     end
 
-    # A new subtask goes in its parent's list (an area, or the Inbox), so it shows under it there. A parent left in a
-    # deleted area has no list to share.
+    # A subtask is always in its parent's list (an area, or the Inbox), so it shows under it there, whatever area was sent
+    # with it. A parent left in a deleted area has no list to share.
     def inherit_life_area
       return if parent.user_id != user_id || parent.life_area&.discarded?
 
       self.life_area = parent.life_area
     end
 
-    # Subtasks that were in the same list come along, so the tree stays together. Those moved elsewhere on their own
-    # stay where they are.
+    # A subtask moved to another area on its own leaves its parent's tree and goes to the top there, taking its own
+    # subtasks with it.
+    def leave_parent_in_other_area
+      self.parent = nil if parent && parent.life_area_id != life_area_id
+    end
+
+    # The whole tree below a task moves with it, deleted subtasks too, so a restored one comes back beside its parent.
     def move_subtasks
-      Task.descendants_of(self).where(life_area_id: life_area_id_before_last_save)
-        .update_all(life_area_id:, updated_at: Time.current)
+      Task.descendants_of(self).update_all(life_area_id:, updated_at: Time.current)
     end
 
     # Deleting a task deletes everything below it. Each subtask is discarded in turn, so its own session ends too.

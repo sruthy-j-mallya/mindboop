@@ -286,24 +286,55 @@ class TaskTest < ActiveSupport::TestCase
     assert_includes @task.errors.full_messages, "Parent can't be the task itself or one of its subtasks"
   end
 
-  def test_that_a_new_subtask_goes_in_its_parents_area
+  def test_that_a_new_subtask_goes_in_its_parents_area_whatever_area_is_sent
     @task.update!(life_area: create(:life_area, user: @task.user))
+    subtask = create(:task, user: @task.user, parent: @task, life_area: create(:life_area, user: @task.user))
 
-    assert_equal @task.life_area, create(:task, user: @task.user, parent: @task).life_area
+    assert_equal @task.life_area, subtask.life_area
   end
 
-  def test_that_moving_a_task_moves_the_subtasks_that_were_with_it
+  def test_that_a_task_given_a_parent_moves_to_its_parents_area
+    @task.update!(life_area: create(:life_area, user: @task.user))
+    task = create(:task, user: @task.user)
+
+    task.update!(parent: @task)
+
+    assert_equal @task.life_area, task.reload.life_area
+  end
+
+  def test_that_moving_a_task_moves_its_whole_subtree
     life_area = create(:life_area, user: @task.user)
-    elsewhere = create(:life_area, user: @task.user)
     subtask = create(:task, user: @task.user, parent: @task)
     sub_subtask = create(:task, user: @task.user, parent: subtask)
-    moved_on_its_own = create(:task, user: @task.user, parent: @task, life_area: elsewhere)
+    deleted_subtask = create(:task, user: @task.user, parent: @task, discarded_at: Time.current)
 
     @task.update!(life_area:)
 
     assert_equal life_area, subtask.reload.life_area
     assert_equal life_area, sub_subtask.reload.life_area
-    assert_equal elsewhere, moved_on_its_own.reload.life_area
+    assert_equal life_area, deleted_subtask.reload.life_area
+  end
+
+  def test_that_moving_a_subtask_to_another_area_takes_it_out_of_its_parent
+    life_area = create(:life_area, user: @task.user)
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+
+    subtask.update!(life_area:)
+
+    assert_nil subtask.reload.parent_id
+    assert_equal subtask, sub_subtask.reload.parent
+    assert_equal life_area, sub_subtask.life_area
+    assert_nil @task.reload.life_area_id
+  end
+
+  def test_that_a_subtask_sent_with_its_parents_area_stays_under_it
+    @task.update!(life_area: create(:life_area, user: @task.user))
+    subtask = create(:task, user: @task.user, parent: @task)
+
+    subtask.update!(life_area: @task.life_area, title: "Renamed")
+
+    assert_equal @task, subtask.reload.parent
   end
 
   def test_that_deleting_a_task_deletes_its_subtasks
