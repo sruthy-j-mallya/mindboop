@@ -57,8 +57,10 @@ module Tasks
         scope.where.not(id: task.id).where.not(id: Task.descendants_of(task).select(:id))
       end
 
-      # The top of the tree in a list: tasks whose parent isn't in the same list. Last, so it sees every other filter. A
-      # subtask whose parent was completed, or moved to another area, then still shows, at the top.
+      # The top of the tree in a list: tasks whose parent isn't in the same list. Last, so it sees every other filter.
+      # Completing a task completes its subtasks, but an open subtask can still sit under a completed task (reopened on
+      # its own, or added, moved or restored under it later). It then shows at the top of the open list instead of
+      # nowhere. A subtask always shares its parent's area, so the area filters never split a tree.
       def filter_by_top_level(scope)
         return scope unless ActiveModel::Type::Boolean.new.cast(@filters[:is_top_level])
 

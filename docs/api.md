@@ -125,11 +125,26 @@ literally). A blank one is ignored. It combines with the other filters and pagin
 task picker, and the Calendar's time log popover to link a task). With `is_searching_details=true` it also matches
 descriptions (their Markdown) and the titles of undeleted checklist items (the global search).
 
-`parent_id` lists only the subtasks of that task, one level down, in the order the user put them in. `is_top_level=true` lists only the top of the tree: tasks
-whose parent isn't in the same list (after every other filter), so an open subtask of a completed task, or of a task in
-another area, still shows. The Inbox and area lists ask for it, and load each task's subtasks with `parent_id` and the
-same filters. `exclude_subtree_of` leaves out that task and every task below it: the tasks it can't be moved under (the
-pane's `Move under a task…` picker).
+`parent_id` lists only the subtasks of that task, one level down (not their own subtasks), in the order the user put
+them in. A list shows a tree one level at a time this way: it asks for each task's subtasks with `parent_id` and its own
+filters.
+
+`is_top_level=true` lists only the tasks at the top of the list: those with no parent, and those whose parent is left out
+of the same list by the other filters (it applies after all of them). It doesn't just mean "no parent". With
+`is_completed=false`, an open subtask whose parent is completed is listed at the top, since its parent isn't in the
+list to show it. Completing a task completes its subtasks too (see [Subtasks](#subtasks)), but an open subtask can still
+end up under a completed task when:
+
+- one of the task's subtasks is reopened on its own (the parent stays completed);
+- a subtask is added under the completed task;
+- an open task is moved under the completed task (`parent_id`);
+- a subtask deleted before its parent was completed is restored (completing a task leaves its deleted subtasks open).
+
+A subtask is always in its parent's area (see [Subtasks](#subtasks)), so an area filter never splits a tree. The Inbox
+and area lists ask for `is_completed=false` and `is_top_level=true`.
+
+`exclude_subtree_of` leaves out that task and every task below it: the tasks it can't be moved under (the pane's
+`Move under a task…` picker).
 
 The writable task fields are `title`, `description`, `estimated_minutes`, `is_duration`, `is_all_day`, `is_completed`,
 `starts_at`, `ends_at`, `life_area_id` and `parent_id`.
@@ -145,7 +160,9 @@ area, whatever `life_area_id` is sent with it. Moving a task to another area mov
 subtask on its own to another area takes it out of its parent: it goes to the top there, with its own subtasks. Deleting a task deletes all its subtasks; restoring it
 brings back those deleted with it (not those deleted on their own before). A subtask restored while its parent is still
 deleted comes back at the top. Completing a task completes its open subtasks at every depth; reopening it reopens only
-those it completed, not those completed on their own before.
+those it completed, not those completed on their own before. A completed task can still have open subtasks (one reopened
+on its own, or added, moved or restored under it later). Those are listed at the top of the open list (see
+`is_top_level`).
 
 A task's subtasks keep an order the user sets. A new subtask, or a task given a new parent, goes last there. On update,
 `before_id` puts the task just before another task under the same parent (after any `parent_id` change in the same
