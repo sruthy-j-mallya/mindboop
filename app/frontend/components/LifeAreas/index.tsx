@@ -21,24 +21,28 @@ import DraggedTask from "./DraggedTask";
 import type { DragData } from "./types";
 import useMoveArea from "./useMoveArea";
 import useMoveTask from "./useMoveTask";
+import useNestDroppedTask from "./useNestDroppedTask";
 import {
   detectCollisions,
   DRAG_ANNOUNCEMENTS,
+  getCollisionZone,
   getDragData,
   getDropTarget,
   getKeyboardCoordinates,
+  getTaskDropData,
 } from "./utils";
 
 // A press that moves this far is a drag; anything less is a click.
 const DRAG_DISTANCE = 4;
 
 // The areas of life beside the task list of the one picked (or the Inbox's). Tasks are dragged from the list onto an
-// area, or the Inbox, to move them there, and areas onto each other to reorder them. Both share one context, as areas
-// are drop targets for either.
+// area, or the Inbox, to move them there, or onto another task in the list to nest them under it or beside it. Areas are
+// dragged onto each other to reorder them. All share one context, as areas are drop targets for either.
 const LifeAreas = () => {
   const [dragged, setDragged] = useState<DragData | null>(null);
   const isTaskOpen = !!useOpenTask().openTaskId;
   const moveTask = useMoveTask();
+  const nestDroppedTask = useNestDroppedTask();
   const { lifeAreas, moveArea } = useMoveArea();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_DISTANCE } }),
@@ -47,11 +51,14 @@ const LifeAreas = () => {
 
   const handleDragStart = ({ active }: DragStartEvent) => setDragged(getDragData(active) ?? null);
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const handleDragEnd = ({ active, over, collisions }: DragEndEvent) => {
     setDragged(null);
     const data = getDragData(active);
     const target = getDropTarget(over);
+    const taskDrop = getTaskDropData(over);
+    const zone = getCollisionZone(collisions);
     if (data?.type === DRAG_TYPES.AREA) moveArea(data.lifeArea, target);
+    else if (data && taskDrop && zone) nestDroppedTask(data, taskDrop, zone);
     else if (data && target) moveTask(data.task, target);
   };
 

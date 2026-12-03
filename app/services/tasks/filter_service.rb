@@ -1,6 +1,8 @@
 module Tasks
   class FilterService
-    FILTERS = %i[ is_completed search_term is_searching_details life_area_id is_in_inbox ].freeze
+    FILTERS = %i[
+      is_completed search_term is_searching_details life_area_id is_in_inbox parent_id is_top_level exclude_subtree_of
+    ].freeze
 
     def initialize(scope, filters)
       @scope = scope
@@ -12,7 +14,10 @@ module Tasks
       scope = filter_by_completion(@scope)
       scope = filter_by_inbox(scope)
       scope = filter_by_life_area(scope)
-      filter_by_search_term(scope)
+      scope = filter_by_parent(scope)
+      scope = filter_by_subtree(scope)
+      scope = filter_by_search_term(scope)
+      filter_by_top_level(scope)
     end
 
     private
@@ -35,6 +40,31 @@ module Tasks
         return scope if @filters[:life_area_id].blank?
 
         scope.where(life_area_id: @filters[:life_area_id])
+      end
+
+      # A task's subtasks, one level down.
+      def filter_by_parent(scope)
+        return scope if @filters[:parent_id].blank?
+
+        scope.where(parent_id: @filters[:parent_id])
+      end
+
+      # Leaves out a task and everything below it: the tasks it can't be moved under without making a loop.
+      def filter_by_subtree(scope)
+        return scope if @filters[:exclude_subtree_of].blank?
+
+        task = Task.new(id: @filters[:exclude_subtree_of])
+        scope.where.not(id: task.id).where.not(id: Task.descendants_of(task).select(:id))
+      end
+
+      # The top of the tree in a list: tasks whose parent isn't in the same list. Last, so it sees every other filter.
+      # Completing a task completes its subtasks, but an open subtask can still sit under a completed task (reopened on
+      # its own, or added, moved or restored under it later). It then shows at the top of the open list instead of
+      # nowhere. A subtask always shares its parent's area, so the area filters never split a tree.
+      def filter_by_top_level(scope)
+        return scope unless ActiveModel::Type::Boolean.new.cast(@filters[:is_top_level])
+
+        scope.where(parent_id: nil).or(scope.where.not(parent_id: scope.select(:id)))
       end
 
       # Matches any part of the title, ignoring case. The Timer's task picker and the Calendar's time log popover search

@@ -15,9 +15,11 @@ import useRenameTask from "@/hooks/useRenameTask";
 
 import DueDatePicker from "./DueDatePicker";
 import StartTaskButton from "./StartTaskButton";
+import SubtaskTree from "./SubtaskTree";
 import TaskActionsMenu from "./TaskActionsMenu";
 import TaskEstimatePicker from "./TaskEstimatePicker";
 import TaskLifeAreaPicker from "./TaskLifeAreaPicker";
+import TaskTrail from "./TaskTrail";
 
 type TaskDetailsProps = {
   task: Task;
@@ -41,12 +43,17 @@ const TaskDetails = ({
   onRemoved,
 }: TaskDetailsProps) => {
   const [stepDraft, setStepDraft] = useState<Draft | null>(null);
+  const [isAddingSubtask, setIsAddingSubtask] = useState(false);
   const { completeTask, isCompleting, error: completeError } = useCompleteTask(task, onRemoved);
   const { title, renameTask, error: renameError } = useRenameTask(task);
   const error = completeError ?? renameError;
 
   // A row that's already open keeps its place rather than being replaced.
   const handleAddStep = () => setStepDraft((draft) => draft ?? NEW_STEP_DRAFT);
+
+  const handleAddSubtask = () => setIsAddingSubtask(true);
+
+  const handleAddingSubtaskEnd = () => setIsAddingSubtask(false);
 
   // Lined up with the title's text.
   const meta = (
@@ -61,8 +68,10 @@ const TaskDetails = ({
     <article className={cn("flex flex-1 flex-col", isCompact ? "gap-5" : "gap-8")}>
       {/* Grouped, so the gap below the title doesn't double up while the task has no steps. */}
       <div className={cn("flex flex-col", isCompact ? "gap-1" : "gap-2")}>
-        {/* The title comes first, with the date, area and estimate in a quiet line below it. */}
+        {/* The title comes first, with the date, area and estimate in a quiet line below it. A subtask's parents lead
+            back up the tree above it. */}
         <header className="flex flex-col gap-1">
+          <TaskTrail task={task} />
           <div className={cn("flex items-start", isCompact ? "gap-2" : "gap-4")}>
             {/* Without the title, what's set takes its place beside the menu. */}
             {isTitleHidden ? (
@@ -95,8 +104,10 @@ const TaskDetails = ({
             <div className="flex shrink-0 items-center gap-1">
               <TaskActionsMenu
                 canDelete={!isOnTimer}
+                canNest={!isOnTimer}
                 task={task}
                 onAddStep={handleAddStep}
+                onAddSubtask={handleAddSubtask}
                 onDeleted={onRemoved}
               />
               {!isOnTimer && <StartTaskButton task={task} />}
@@ -111,6 +122,14 @@ const TaskDetails = ({
         </header>
         <TaskSteps draft={stepDraft} task={task} onDraftChange={setStepDraft} />
       </div>
+      {/* The Timer is about the task on the clock, so its subtasks are left to its pane. */}
+      {!isOnTimer && (
+        <SubtaskTree
+          isAddingSubtask={isAddingSubtask}
+          task={task}
+          onAddingSubtaskEnd={handleAddingSubtaskEnd}
+        />
+      )}
       {/* Where to pick the task back up, above the description so it's the first thing seen when returning to it. */}
       <Breadcrumbs breadcrumbs={task.breadcrumbs} />
       <TaskDescription task={task} />

@@ -23,70 +23,70 @@ Every error response has one shape:
 
 ## Endpoints
 
-| Method | Path                                                       | Body                                                                                                | Success                             |
-| ------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| GET    | `/api/session`                                             | –                                                                                                   | 200 `{ user }`                      |
-| POST   | `/api/session`                                             | `email_address`, `password`                                                                         | 201 `{ user }`, sets cookie         |
-| DELETE | `/api/session`                                             | –                                                                                                   | 204                                 |
-| POST   | `/api/email_confirmations`                                 | `email_address`                                                                                     | 202 `{ message }`                   |
-| POST   | `/api/registration`                                        | `token`, `password`, `password_confirmation`                                                        | 201 `{ user }`, sets cookie         |
-| POST   | `/api/passwords`                                           | `email_address`                                                                                     | 202 `{ message }`                   |
-| PATCH  | `/api/passwords/:token`                                    | `password`, `password_confirmation`                                                                 | 204, signs out everywhere           |
-| GET    | `/api/tasks`                                               | `page`, `is_completed`, `search_term`, `is_searching_details`, `is_in_inbox`, `life_area_id` (opt.) | 200 `{ tasks, … }`                  |
-| GET    | `/api/tasks/:id`                                           | –                                                                                                   | 200 `{ task }`                      |
-| POST   | `/api/tasks`                                               | Task fields (`title` required)                                                                      | 201 `{ task }`                      |
-| PATCH  | `/api/tasks/:id`                                           | Task fields                                                                                         | 200 `{ task }`                      |
-| DELETE | `/api/tasks/:id`                                           | –                                                                                                   | 204, soft delete                    |
-| POST   | `/api/tasks/:task_id/restoration`                          | –                                                                                                   | 201 `{ task }`, undoes delete       |
-| POST   | `/api/tasks/:task_id/checklist_items`                      | `title`, `is_completed`, `position` (optional)                                                      | 201 `{ task }`                      |
-| PATCH  | `/api/tasks/:task_id/checklist_items/:id`                  | `title`, `is_completed`, `position` (all optional)                                                  | 200 `{ task }`                      |
-| DELETE | `/api/tasks/:task_id/checklist_items/:id`                  | –                                                                                                   | 200 `{ task }`, soft delete         |
-| GET    | `/api/task_counts`                                         | –                                                                                                   | 200 `{ task_counts }`               |
-| GET    | `/api/life_areas`                                          | –                                                                                                   | 200 `{ life_areas }`                |
-| POST   | `/api/life_areas`                                          | `name`, `color`, `emoji`, `default_sound` (optional)                                                | 201 `{ life_area }`                 |
-| PATCH  | `/api/life_areas/:id`                                      | `name`, `color`, `emoji`, `default_sound`, `position` (any)                                         | 200 `{ life_area }`                 |
-| DELETE | `/api/life_areas/:id`                                      | `tasks_life_area_id` query param (optional)                                                         | 204, soft delete                    |
-| GET    | `/api/routines`                                            | –                                                                                                   | 200 `{ routines }`                  |
-| POST   | `/api/routines`                                            | Routine fields (see below)                                                                          | 201 `{ routine }`                   |
-| PATCH  | `/api/routines/:id`                                        | Routine fields and `position` (any)                                                                 | 200 `{ routine }`                   |
-| DELETE | `/api/routines/:id`                                        | –                                                                                                   | 204, soft delete                    |
-| POST   | `/api/routines/:routine_id/archive`                        | –                                                                                                   | 201 `{ routine }`, archives it      |
-| DELETE | `/api/routines/:routine_id/archive`                        | –                                                                                                   | 200 `{ routine }`, unarchives it    |
-| GET    | `/api/routines/:routine_id/time_logs`                      | `from`, `to` query params (ISO 8601)                                                                | 200 `{ time_logs }`                 |
-| POST   | `/api/routines/:routine_id/steps`                          | `title`, `position` (optional)                                                                      | 201 `{ routine }`                   |
-| PATCH  | `/api/routines/:routine_id/steps/:id`                      | `title`, `position` (any)                                                                           | 200 `{ routine }`                   |
-| DELETE | `/api/routines/:routine_id/steps/:id`                      | –                                                                                                   | 200 `{ routine }`, soft delete      |
-| POST   | `/api/quick_starts`                                        | Task fields, `estimated_minutes` required                                                           | 201 `{ task, time_log }`            |
-| POST   | `/api/time_logs`                                           | `task_id` or `routine_id`, Time log fields                                                          | 201 `{ time_log }`                  |
-| PATCH  | `/api/time_logs/:id`                                       | `started_at`, `completed_at`                                                                        | 200 `{ time_log }`                  |
-| DELETE | `/api/time_logs/:id`                                       | –                                                                                                   | 204, soft delete                    |
-| POST   | `/api/time_logs/:time_log_id/restoration`                  | –                                                                                                   | 201 `{ time_log }`, undoes delete   |
-| POST   | `/api/time_logs/:time_log_id/completion`                   | `discard_overrun` (optional)                                                                        | 201 `{ time_log }`                  |
-| POST   | `/api/time_logs/:time_log_id/extension`                    | `minutes`                                                                                           | 201 `{ time_log }`                  |
-| POST   | `/api/time_logs/:time_log_id/bail_out`                     | `restart_description`, `completed_description`, `discard_overrun` (optional)                        | 201 `{ time_log }`                  |
-| POST   | `/api/time_logs/:time_log_id/break`                        | `intention`, `duration_minutes`                                                                     | 201 `{ time_log }`                  |
-| PATCH  | `/api/time_logs/:time_log_id/break`                        | –                                                                                                   | 200 `{ time_log }`                  |
-| POST   | `/api/time_logs/:time_log_id/step_checks`                  | `routine_step_id`                                                                                   | 201 `{ time_log }`                  |
-| DELETE | `/api/time_logs/:time_log_id/step_checks/:routine_step_id` | –                                                                                                   | 200 `{ time_log }`                  |
-| GET    | `/api/current_time_log`                                    | –                                                                                                   | 200 `{ time_log }` or `null`        |
-| GET    | `/api/calendar_events`                                     | `from`, `to` query params (ISO 8601)                                                                | 200 `{ tasks, time_logs }`          |
-| GET    | `/api/home_tasks`                                          | `from`, `to` query params (ISO 8601)                                                                | 200 `{ today, overdue, resumable }` |
-| GET    | `/api/onboarding`                                          | –                                                                                                   | 200 `{ onboarding }`                |
-| GET    | `/api/user_preference`                                     | –                                                                                                   | 200 `{ user_preference }`           |
-| PATCH  | `/api/user_preference`                                     | `theme`, `completion_sound`, `break_alarm_sound`, `week_starts_on`, `time_format` (any)             | 200 `{ user_preference }`           |
-| GET    | `/api/parking_lot_items`                                   | `page`, `status`, `time_log_id` query params (optional)                                             | 200 list (see below)                |
-| POST   | `/api/parking_lot_items`                                   | `content`, `time_log_id` (optional)                                                                 | 201 `{ parking_lot_item }`          |
-| PATCH  | `/api/parking_lot_items/:id`                               | `content`, `status` (both optional)                                                                 | 200 `{ parking_lot_item }`          |
-| DELETE | `/api/parking_lot_items/:id`                               | –                                                                                                   | 204, soft delete                    |
-| POST   | `/api/parking_lot_items/:id/conversion`                    | Task schedule fields (optional)                                                                     | 201, adds a task                    |
-| POST   | `/api/parking_lot_items/:id/restoration`                   | –                                                                                                   | 201, undoes discard                 |
-| PATCH  | `/api/parking_lot_item_batch`                              | `ids`, `status`                                                                                     | 200 `{ parking_lot_items }`         |
-| DELETE | `/api/parking_lot_item_batch`                              | `ids`                                                                                               | 204, soft deletes them all          |
-| POST   | `/api/parking_lot_item_batch/restoration`                  | `ids`                                                                                               | 201 `{ parking_lot_items }`         |
-| GET    | `/api/curiosity_time`                                      | –                                                                                                   | 200 `{ parking_lot_item }`          |
-| POST   | `/api/curiosity_time`                                      | `parking_lot_item_id`                                                                               | 201 `{ parking_lot_item }`          |
-| PATCH  | `/api/curiosity_time`                                      | –                                                                                                   | 200, adds more time once            |
-| DELETE | `/api/curiosity_time`                                      | –                                                                                                   | 200 `{ parking_lot_item }`          |
+| Method | Path                                                       | Body                                                                                                                                                   | Success                             |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| GET    | `/api/session`                                             | –                                                                                                                                                      | 200 `{ user }`                      |
+| POST   | `/api/session`                                             | `email_address`, `password`                                                                                                                            | 201 `{ user }`, sets cookie         |
+| DELETE | `/api/session`                                             | –                                                                                                                                                      | 204                                 |
+| POST   | `/api/email_confirmations`                                 | `email_address`                                                                                                                                        | 202 `{ message }`                   |
+| POST   | `/api/registration`                                        | `token`, `password`, `password_confirmation`                                                                                                           | 201 `{ user }`, sets cookie         |
+| POST   | `/api/passwords`                                           | `email_address`                                                                                                                                        | 202 `{ message }`                   |
+| PATCH  | `/api/passwords/:token`                                    | `password`, `password_confirmation`                                                                                                                    | 204, signs out everywhere           |
+| GET    | `/api/tasks`                                               | `page`, `is_completed`, `search_term`, `is_searching_details`, `is_in_inbox`, `life_area_id`, `parent_id`, `is_top_level`, `exclude_subtree_of` (opt.) | 200 `{ tasks, … }`                  |
+| GET    | `/api/tasks/:id`                                           | –                                                                                                                                                      | 200 `{ task }`                      |
+| POST   | `/api/tasks`                                               | Task fields (`title` required)                                                                                                                         | 201 `{ task }`                      |
+| PATCH  | `/api/tasks/:id`                                           | Task fields, `before_id` or `after_id` (opt.)                                                                                                          | 200 `{ task }`                      |
+| DELETE | `/api/tasks/:id`                                           | –                                                                                                                                                      | 204, soft delete                    |
+| POST   | `/api/tasks/:task_id/restoration`                          | –                                                                                                                                                      | 201 `{ task }`, undoes delete       |
+| POST   | `/api/tasks/:task_id/checklist_items`                      | `title`, `is_completed`, `position` (optional)                                                                                                         | 201 `{ task }`                      |
+| PATCH  | `/api/tasks/:task_id/checklist_items/:id`                  | `title`, `is_completed`, `position` (all optional)                                                                                                     | 200 `{ task }`                      |
+| DELETE | `/api/tasks/:task_id/checklist_items/:id`                  | –                                                                                                                                                      | 200 `{ task }`, soft delete         |
+| GET    | `/api/task_counts`                                         | –                                                                                                                                                      | 200 `{ task_counts }`               |
+| GET    | `/api/life_areas`                                          | –                                                                                                                                                      | 200 `{ life_areas }`                |
+| POST   | `/api/life_areas`                                          | `name`, `color`, `emoji`, `default_sound` (optional)                                                                                                   | 201 `{ life_area }`                 |
+| PATCH  | `/api/life_areas/:id`                                      | `name`, `color`, `emoji`, `default_sound`, `position` (any)                                                                                            | 200 `{ life_area }`                 |
+| DELETE | `/api/life_areas/:id`                                      | `tasks_life_area_id` query param (optional)                                                                                                            | 204, soft delete                    |
+| GET    | `/api/routines`                                            | –                                                                                                                                                      | 200 `{ routines }`                  |
+| POST   | `/api/routines`                                            | Routine fields (see below)                                                                                                                             | 201 `{ routine }`                   |
+| PATCH  | `/api/routines/:id`                                        | Routine fields and `position` (any)                                                                                                                    | 200 `{ routine }`                   |
+| DELETE | `/api/routines/:id`                                        | –                                                                                                                                                      | 204, soft delete                    |
+| POST   | `/api/routines/:routine_id/archive`                        | –                                                                                                                                                      | 201 `{ routine }`, archives it      |
+| DELETE | `/api/routines/:routine_id/archive`                        | –                                                                                                                                                      | 200 `{ routine }`, unarchives it    |
+| GET    | `/api/routines/:routine_id/time_logs`                      | `from`, `to` query params (ISO 8601)                                                                                                                   | 200 `{ time_logs }`                 |
+| POST   | `/api/routines/:routine_id/steps`                          | `title`, `position` (optional)                                                                                                                         | 201 `{ routine }`                   |
+| PATCH  | `/api/routines/:routine_id/steps/:id`                      | `title`, `position` (any)                                                                                                                              | 200 `{ routine }`                   |
+| DELETE | `/api/routines/:routine_id/steps/:id`                      | –                                                                                                                                                      | 200 `{ routine }`, soft delete      |
+| POST   | `/api/quick_starts`                                        | Task fields, `estimated_minutes` required                                                                                                              | 201 `{ task, time_log }`            |
+| POST   | `/api/time_logs`                                           | `task_id` or `routine_id`, Time log fields                                                                                                             | 201 `{ time_log }`                  |
+| PATCH  | `/api/time_logs/:id`                                       | `started_at`, `completed_at`                                                                                                                           | 200 `{ time_log }`                  |
+| DELETE | `/api/time_logs/:id`                                       | –                                                                                                                                                      | 204, soft delete                    |
+| POST   | `/api/time_logs/:time_log_id/restoration`                  | –                                                                                                                                                      | 201 `{ time_log }`, undoes delete   |
+| POST   | `/api/time_logs/:time_log_id/completion`                   | `discard_overrun` (optional)                                                                                                                           | 201 `{ time_log }`                  |
+| POST   | `/api/time_logs/:time_log_id/extension`                    | `minutes`                                                                                                                                              | 201 `{ time_log }`                  |
+| POST   | `/api/time_logs/:time_log_id/bail_out`                     | `restart_description`, `completed_description`, `discard_overrun` (optional)                                                                           | 201 `{ time_log }`                  |
+| POST   | `/api/time_logs/:time_log_id/break`                        | `intention`, `duration_minutes`                                                                                                                        | 201 `{ time_log }`                  |
+| PATCH  | `/api/time_logs/:time_log_id/break`                        | –                                                                                                                                                      | 200 `{ time_log }`                  |
+| POST   | `/api/time_logs/:time_log_id/step_checks`                  | `routine_step_id`                                                                                                                                      | 201 `{ time_log }`                  |
+| DELETE | `/api/time_logs/:time_log_id/step_checks/:routine_step_id` | –                                                                                                                                                      | 200 `{ time_log }`                  |
+| GET    | `/api/current_time_log`                                    | –                                                                                                                                                      | 200 `{ time_log }` or `null`        |
+| GET    | `/api/calendar_events`                                     | `from`, `to` query params (ISO 8601)                                                                                                                   | 200 `{ tasks, time_logs }`          |
+| GET    | `/api/home_tasks`                                          | `from`, `to` query params (ISO 8601)                                                                                                                   | 200 `{ today, overdue, resumable }` |
+| GET    | `/api/onboarding`                                          | –                                                                                                                                                      | 200 `{ onboarding }`                |
+| GET    | `/api/user_preference`                                     | –                                                                                                                                                      | 200 `{ user_preference }`           |
+| PATCH  | `/api/user_preference`                                     | `theme`, `completion_sound`, `break_alarm_sound`, `week_starts_on`, `time_format` (any)                                                                | 200 `{ user_preference }`           |
+| GET    | `/api/parking_lot_items`                                   | `page`, `status`, `time_log_id` query params (optional)                                                                                                | 200 list (see below)                |
+| POST   | `/api/parking_lot_items`                                   | `content`, `time_log_id` (optional)                                                                                                                    | 201 `{ parking_lot_item }`          |
+| PATCH  | `/api/parking_lot_items/:id`                               | `content`, `status` (both optional)                                                                                                                    | 200 `{ parking_lot_item }`          |
+| DELETE | `/api/parking_lot_items/:id`                               | –                                                                                                                                                      | 204, soft delete                    |
+| POST   | `/api/parking_lot_items/:id/conversion`                    | Task schedule fields (optional)                                                                                                                        | 201, adds a task                    |
+| POST   | `/api/parking_lot_items/:id/restoration`                   | –                                                                                                                                                      | 201, undoes discard                 |
+| PATCH  | `/api/parking_lot_item_batch`                              | `ids`, `status`                                                                                                                                        | 200 `{ parking_lot_items }`         |
+| DELETE | `/api/parking_lot_item_batch`                              | `ids`                                                                                                                                                  | 204, soft deletes them all          |
+| POST   | `/api/parking_lot_item_batch/restoration`                  | `ids`                                                                                                                                                  | 201 `{ parking_lot_items }`         |
+| GET    | `/api/curiosity_time`                                      | –                                                                                                                                                      | 200 `{ parking_lot_item }`          |
+| POST   | `/api/curiosity_time`                                      | `parking_lot_item_id`                                                                                                                                  | 201 `{ parking_lot_item }`          |
+| PATCH  | `/api/curiosity_time`                                      | –                                                                                                                                                      | 200, adds more time once            |
+| DELETE | `/api/curiosity_time`                                      | –                                                                                                                                                      | 200 `{ parking_lot_item }`          |
 
 `user` is `{ id, email_address }` (`app/views/api/users/_user.json.jbuilder`). All ids are UUIDs.
 
@@ -125,8 +125,53 @@ literally). A blank one is ignored. It combines with the other filters and pagin
 task picker, and the Calendar's time log popover to link a task). With `is_searching_details=true` it also matches
 descriptions (their Markdown) and the titles of undeleted checklist items (the global search).
 
+`parent_id` lists only the subtasks of that task, one level down (not their own subtasks), in the order the user put
+them in. A list shows a tree one level at a time this way: it asks for each task's subtasks with `parent_id` and its own
+filters.
+
+`is_top_level=true` lists only the tasks at the top of the list: those with no parent, and those whose parent is left out
+of the same list by the other filters (it applies after all of them). It doesn't just mean "no parent". With
+`is_completed=false`, an open subtask whose parent is completed is listed at the top, since its parent isn't in the
+list to show it. Completing a task completes its subtasks too (see [Subtasks](#subtasks)), but an open subtask can still
+end up under a completed task when:
+
+- one of the task's subtasks is reopened on its own (the parent stays completed);
+- a subtask is added under the completed task;
+- an open task is moved under the completed task (`parent_id`);
+- a subtask deleted before its parent was completed is restored (completing a task leaves its deleted subtasks open).
+
+A subtask is always in its parent's area (see [Subtasks](#subtasks)), so an area filter never splits a tree. The Inbox
+and area lists ask for `is_completed=false` and `is_top_level=true`.
+
+`exclude_subtree_of` leaves out that task and every task below it: the tasks it can't be moved under (the pane's
+`Move under a task…` picker).
+
 The writable task fields are `title`, `description`, `estimated_minutes`, `is_duration`, `is_all_day`, `is_completed`,
-`starts_at`, `ends_at` and `life_area_id`.
+`starts_at`, `ends_at`, `life_area_id` and `parent_id`.
+
+### Subtasks
+
+Tasks nest to any depth: `parent_id` makes a task a subtask of another, and `null` moves it back to the top. The parent
+must be one of the user's undeleted tasks (otherwise a 422, "Parent must exist"), and can't be the task itself or one of
+its subtasks (a 422, "Parent can't be the task itself or one of its subtasks").
+
+A task and its subtasks share one area (or the Inbox). A new subtask (or one given a new parent) goes in its parent's
+area, whatever `life_area_id` is sent with it. Moving a task to another area moves every task below it too. Moving a
+subtask on its own to another area takes it out of its parent: it goes to the top there, with its own subtasks. Deleting a task deletes all its subtasks; restoring it
+brings back those deleted with it (not those deleted on their own before). A subtask restored while its parent is still
+deleted comes back at the top. Completing a task completes its open subtasks at every depth; reopening it reopens only
+those it completed, not those completed on their own before. A completed task can still have open subtasks (one reopened
+on its own, or added, moved or restored under it later). Those are listed at the top of the open list (see
+`is_top_level`).
+
+A task's subtasks keep an order the user sets. A new subtask, or a task given a new parent, goes last there. On update,
+`before_id` puts the task just before another task under the same parent (after any `parent_id` change in the same
+request), and `after_id` just after it. A task under another parent is a 422, "Can only be placed beside a task under the
+same parent", and nothing in the request is saved. Top-level tasks have an order too, but their lists are sorted by date.
+
+Every `task` includes `parent_id`, `subtasks_count` (its undeleted subtasks, one level down) and `open_subtasks_count`
+(those not completed). A task returned on its own (show, create, update, restore and the checklist item endpoints) also
+includes `ancestors`, each `{ id, title, life_area_id }`, from the top of the tree down to its parent (empty at the top).
 
 `life_area_id` puts the task in one of the user's areas of life; `null` puts it back in the Inbox. Another user's area, or
 an unknown one, gets a 422 ("Life area must exist").

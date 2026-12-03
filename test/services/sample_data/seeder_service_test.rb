@@ -46,6 +46,18 @@ class SampleData::SeederServiceTest < ActiveSupport::TestCase
     assert RoutineStep.kept.exists?(routine: demo.routines), "a routine with steps"
   end
 
+  def test_that_the_demo_user_has_subtasks_several_levels_deep
+    context = SampleData::SeederService.new.process!
+
+    railcard = context.tasks.fetch(:railcard)
+    assert_equal [ "Plan the weekend trip", "Book the train tickets", "Compare fares on the booking sites" ],
+      railcard.ancestors.map(&:title)
+    assert_equal context.tasks.fetch(:quarterly_report).life_area_id, context.tasks.fetch(:costs_section).life_area_id,
+      "a subtask in its parent's area"
+    assert context.tasks.fetch(:train_tickets).subtasks.exists?(is_completed: true), "a completed subtask"
+    assert context.tasks.fetch(:weekend_trip).subtasks.discarded.exists?, "a deleted subtask"
+  end
+
   def test_that_the_demo_user_covers_the_session_scenarios
     demo = SampleData::SeederService.new.process!.users.fetch(:demo)
 

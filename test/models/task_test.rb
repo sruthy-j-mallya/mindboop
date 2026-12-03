@@ -253,4 +253,198 @@ class TaskTest < ActiveSupport::TestCase
 
     assert_equal [ @task, other ], Task.by_latest_breadcrumb.to_a
   end
+
+  def test_that_a_task_can_have_subtasks_several_levels_deep
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+
+    assert_equal [ subtask ], @task.subtasks.to_a
+    assert_equal [ @task, subtask ], sub_subtask.ancestors
+    assert_empty @task.ancestors
+    assert_equal [ subtask, sub_subtask ].to_set, Task.descendants_of(@task).to_set
+  end
+
+  def test_that_a_parent_must_belong_to_the_same_user
+    subtask = build(:task, parent: @task)
+
+    assert_not subtask.valid?
+    assert_includes subtask.errors.full_messages, "Parent must exist"
+  end
+
+  def test_that_a_deleted_task_cannot_take_new_subtasks
+    @task.discard!
+
+    assert_not build(:task, user: @task.user, parent: @task).valid?
+  end
+
+  def test_that_a_task_cannot_sit_below_itself
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+
+    assert_not @task.update(parent: @task)
+    assert_not @task.update(parent: sub_subtask)
+    assert_includes @task.errors.full_messages, "Parent can't be the task itself or one of its subtasks"
+  end
+
+  def test_that_a_new_subtask_goes_in_its_parents_area_whatever_area_is_sent
+    @task.update!(life_area: create(:life_area, user: @task.user))
+    subtask = create(:task, user: @task.user, parent: @task, life_area: create(:life_area, user: @task.user))
+
+    assert_equal @task.life_area, subtask.life_area
+  end
+
+  def test_that_a_task_given_a_parent_moves_to_its_parents_area
+    @task.update!(life_area: create(:life_area, user: @task.user))
+    task = create(:task, user: @task.user)
+
+    task.update!(parent: @task)
+
+    assert_equal @task.life_area, task.reload.life_area
+  end
+
+  def test_that_moving_a_task_moves_its_whole_subtree
+    life_area = create(:life_area, user: @task.user)
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+    deleted_subtask = create(:task, user: @task.user, parent: @task, discarded_at: Time.current)
+
+    @task.update!(life_area:)
+
+    assert_equal life_area, subtask.reload.life_area
+    assert_equal life_area, sub_subtask.reload.life_area
+    assert_equal life_area, deleted_subtask.reload.life_area
+  end
+
+  def test_that_moving_a_subtask_to_another_area_takes_it_out_of_its_parent
+    life_area = create(:life_area, user: @task.user)
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+
+    subtask.update!(life_area:)
+
+    assert_nil subtask.reload.parent_id
+    assert_equal subtask, sub_subtask.reload.parent
+    assert_equal life_area, sub_subtask.life_area
+    assert_nil @task.reload.life_area_id
+  end
+
+  def test_that_a_subtask_sent_with_its_parents_area_stays_under_it
+    @task.update!(life_area: create(:life_area, user: @task.user))
+    subtask = create(:task, user: @task.user, parent: @task)
+
+    subtask.update!(life_area: @task.life_area, title: "Renamed")
+
+    assert_equal @task, subtask.reload.parent
+  end
+
+  def test_that_deleting_a_task_deletes_its_subtasks
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+
+    @task.discard!
+
+    assert subtask.reload.discarded?
+    assert sub_subtask.reload.discarded?
+  end
+
+  def test_that_restoring_a_task_restores_the_subtasks_deleted_with_it
+    deleted_before = create(:task, user: @task.user, parent: @task, discarded_at: 1.day.ago)
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+    @task.discard!
+
+    @task.reload.undiscard!
+
+    assert subtask.reload.undiscarded?
+    assert sub_subtask.reload.undiscarded?
+    assert deleted_before.reload.discarded?
+  end
+
+  def test_that_a_subtask_restored_without_its_parent_comes_back_at_the_top
+    subtask = create(:task, user: @task.user, parent: @task)
+    @task.discard!
+
+    subtask.reload.undiscard!
+
+    assert_nil subtask.reload.parent_id
+    assert @task.reload.discarded?
+  end
+  def test_that_completing_a_task_completes_its_open_subtasks
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+
+    @task.update!(is_completed: true)
+
+    assert subtask.reload.is_completed
+    assert sub_subtask.reload.is_completed
+    assert_equal @task.reload.completed_at, subtask.completed_at
+  end
+
+  def test_that_completing_a_task_leaves_its_deleted_subtasks_open
+    deleted = create(:task, user: @task.user, parent: @task, discarded_at: 1.day.ago)
+
+    @task.update!(is_completed: true)
+
+    assert_not deleted.reload.is_completed
+  end
+
+  def test_that_reopening_a_task_reopens_only_the_subtasks_completed_with_it
+    completed_before = create(:task, user: @task.user, parent: @task, is_completed: true)
+    subtask = create(:task, user: @task.user, parent: @task)
+    sub_subtask = create(:task, user: @task.user, parent: subtask)
+    @task.update!(is_completed: true)
+
+    @task.reload.update!(is_completed: false)
+
+    assert_not subtask.reload.is_completed
+    assert_not sub_subtask.reload.is_completed
+    assert_nil subtask.completed_at
+    assert completed_before.reload.is_completed
+  end
+
+  def test_that_a_task_reopened_after_its_area_was_deleted_takes_its_reopened_subtasks_to_the_inbox
+    life_area = create(:life_area)
+    task = create(:task, user: life_area.user, life_area:)
+    subtask = create(:task, user: life_area.user, parent: task)
+    task.update!(is_completed: true)
+    life_area.discard!
+
+    task.reload.update!(is_completed: false)
+
+    assert_nil subtask.reload.life_area_id
+    assert_not subtask.is_completed
+  end
+
+  def test_that_subtasks_are_positioned_in_the_order_they_are_added
+    first = create(:task, user: @task.user, parent: @task)
+    second = create(:task, user: @task.user, parent: @task)
+
+    assert_equal [ first, second ], @task.subtasks.in_position_order.to_a
+  end
+
+  def test_that_a_task_moved_under_a_parent_goes_last_there
+    existing = create(:task, user: @task.user, parent: @task)
+    moved = create(:task, user: @task.user)
+
+    moved.update!(parent: @task)
+
+    assert_equal [ existing, moved ], @task.subtasks.in_position_order.to_a
+  end
+
+  def test_that_a_subtask_can_be_moved_before_or_after_a_sibling
+    first, second, third = Array.new(3) { create(:task, user: @task.user, parent: @task) }
+
+    third.move_beside!(first.id)
+    assert_equal [ third, first, second ], @task.subtasks.in_position_order.to_a
+
+    third.reload.move_beside!(second.id, after: true)
+    assert_equal [ first, second, third ], @task.subtasks.in_position_order.to_a
+  end
+
+  def test_that_a_task_cannot_be_moved_beside_one_under_another_parent
+    subtask = create(:task, user: @task.user, parent: @task)
+    elsewhere = create(:task, user: @task.user)
+
+    assert_raises(ActiveRecord::RecordInvalid) { subtask.move_beside!(elsewhere.id) }
+  end
 end

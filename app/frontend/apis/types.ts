@@ -29,6 +29,9 @@ export type Breadcrumb = {
   createdAt: string;
 };
 
+// A task above another in the tree, which the trail above a subtask's title links to.
+export type TaskAncestor = { id: string; title: string; lifeAreaId: string | null };
+
 export type Task = {
   id: string;
   title: string;
@@ -41,10 +44,18 @@ export type Task = {
   endsAt: string | null;
   // The area of life it's in; without one, it's in the Inbox.
   lifeAreaId: string | null;
+  // The task it's a subtask of; null at the top of the tree.
+  parentId: string | null;
+  // How many subtasks it has (completed ones included), and how many of them are still to do.
+  subtasksCount: number;
+  openSubtasksCount: number;
   createdAt: string;
   updatedAt: string;
   // When it was deleted; only a deleted task has it.
   discardedAt?: string;
+  // The tasks above it, from the top of the tree down to its parent; only a task fetched, saved or restored on its own
+  // has them.
+  ancestors?: TaskAncestor[];
   checklistItems: ChecklistItem[];
   breadcrumbs: Breadcrumb[];
 };
@@ -60,6 +71,12 @@ export type TaskFilters = {
   isSearchingDetails?: boolean;
   isInInbox?: boolean;
   lifeAreaId?: string;
+  // Only the subtasks of that task, one level down.
+  parentId?: string;
+  // Only the top of the tree: tasks whose parent isn't listed with them.
+  isTopLevel?: boolean;
+  // Leaves out that task and everything below it: the tasks it can't be moved under.
+  excludeSubtreeOf?: string;
 };
 
 export type TaskListParams = TaskFilters & { page?: number };
@@ -91,6 +108,7 @@ type TaskFields = Pick<Task, "title"> &
       | "startsAt"
       | "endsAt"
       | "lifeAreaId"
+      | "parentId"
     >
   >;
 
@@ -98,7 +116,12 @@ export type ChecklistItemPayload = Pick<ChecklistItem, "title"> & Partial<Pick<C
 
 export type CreateTaskPayload = TaskFields & { checklistItemsAttributes?: ChecklistItemPayload[] };
 
-export type UpdateTaskPayload = Partial<TaskFields> & Pick<Task, "id">;
+// Where a task goes among the others under its parent: just before or just after one of them.
+export type TaskPlace = { beforeId: string } | { afterId: string };
+
+export type UpdateTaskPayload = Partial<TaskFields> &
+  Pick<Task, "id"> &
+  Partial<{ beforeId: string; afterId: string }>;
 
 // The modes a session can be started in, on the Timer.
 export type StartableTimeLogMode = "timer" | "stopwatch";

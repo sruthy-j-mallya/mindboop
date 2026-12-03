@@ -23,6 +23,8 @@ export const QUERY_KEYS = {
     HOME: (params: HomeTasksParams) => ["tasks", "list", "home", params],
     // Under LISTS too: a first task is one of the steps.
     ONBOARDING: ["tasks", "list", "onboarding"],
+    // Every open task: a change to one can change another's subtasks, or the trail above them.
+    DETAILS: ["tasks", "detail"],
     DETAIL: (id: string) => ["tasks", "detail", id],
   },
   PARKING_LOT_ITEMS: {

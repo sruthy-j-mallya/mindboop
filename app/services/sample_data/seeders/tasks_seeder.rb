@@ -2,7 +2,7 @@ module SampleData
   module Seeders
     # Tasks in every state the lists, Home and the Calendar show: in the Inbox or an area; undated, due on a day, at a
     # time, or over a span (overdue, today, upcoming); with an estimate and a Markdown description; completed; deleted.
-    # Steps, sessions and breadcrumbs come from the seeders after this one.
+    # Some are subtasks of others, nested several levels deep. Steps, sessions and breadcrumbs come from the seeders after this one.
     class TasksSeeder < BaseSeeder
       SCHEDULE_ATTRIBUTES = %i[ is_all_day is_duration starts_at ends_at ].freeze
 
@@ -11,7 +11,9 @@ module SampleData
           user = context.users.fetch(user_key)
           tasks.each do |key, attributes|
             life_area = context.life_areas[attributes[:life_area]]
-            context.tasks[key] = create_task(user, attributes, life_area)
+            # A subtask names its parent, listed before it, and goes in the parent's area.
+            parent = context.tasks[attributes[:parent]]
+            context.tasks[key] = create_task(user, attributes.except(:parent), life_area, parent)
           end
         end
         delete_side_project
@@ -20,11 +22,12 @@ module SampleData
       private
         # A task only becomes overdue after it was scheduled, and a new start can't be in the past
         # (Task#starts_at_is_not_in_the_past). So a past schedule is written after the task is saved, as time would have.
-        def create_task(user, attributes, life_area)
-          return user.tasks.create!(**attributes, life_area:) unless starts_in_the_past?(attributes)
+        def create_task(user, attributes, life_area, parent)
+          return user.tasks.create!(**attributes, life_area:, parent:) unless starts_in_the_past?(attributes)
 
           schedule = attributes.slice(*SCHEDULE_ATTRIBUTES)
-          user.tasks.create!(**attributes.except(*SCHEDULE_ATTRIBUTES), life_area:).tap { |task| task.update_columns(schedule) }
+          user.tasks.create!(**attributes.except(*SCHEDULE_ATTRIBUTES), life_area:, parent:)
+            .tap { |task| task.update_columns(schedule) }
         end
 
         def starts_in_the_past?(attributes)
@@ -32,7 +35,10 @@ module SampleData
         end
 
         def demo_tasks
-          [ inbox_tasks, work_tasks, health_tasks, home_tasks, learning_tasks, family_tasks, side_project_tasks ].reduce(:merge)
+          [
+            inbox_tasks, work_tasks, health_tasks, home_tasks, learning_tasks, family_tasks, side_project_tasks,
+            subtasks
+          ].reduce(:merge)
         end
 
         # Without an area, a task is in the Inbox.
@@ -126,6 +132,36 @@ module SampleData
           {
             landing_page: { title: "Design the landing page", life_area: :side_project, is_completed: true },
             launch_post: { title: "Write the launch blog post", life_area: :side_project }
+          }
+        end
+
+        # Subtasks of tasks above, three levels deep, each listed after its parent:
+        #
+        #   Plan the weekend trip (Inbox)
+        #   ├── Book the train tickets
+        #   │   ├── Compare fares on the booking sites
+        #   │   │   └── Check for a railcard discount
+        #   │   └── Pick seats with a table (completed)
+        #   ├── Find a dog-friendly cottage
+        #   └── Pack the car charger (deleted)
+        #   Write the quarterly report (Work)
+        #   ├── Draft the revenue section (due tomorrow)
+        #   └── Draft the costs section
+        #   Declutter the garage (Home)
+        #   └── Sort the tools into keep, give and bin
+        def subtasks
+          {
+            train_tickets: { title: "Book the train tickets", parent: :weekend_trip, estimated_minutes: 20 },
+            compare_fares: { title: "Compare fares on the booking sites", parent: :train_tickets },
+            railcard: { title: "Check for a railcard discount", parent: :compare_fares, estimated_minutes: 10 },
+            table_seats: { title: "Pick seats with a table", parent: :train_tickets, is_completed: true },
+            dog_friendly_cottage: { title: "Find a dog-friendly cottage", parent: :weekend_trip },
+            car_charger: { title: "Pack the car charger", parent: :weekend_trip, discarded_at: ago(60) },
+            revenue_section: {
+              title: "Draft the revenue section", parent: :quarterly_report, estimated_minutes: 45, **all_day(1)
+            },
+            costs_section: { title: "Draft the costs section", parent: :quarterly_report, estimated_minutes: 30 },
+            sort_tools: { title: "Sort the tools into keep, give and bin", parent: :declutter_garage }
           }
         end
 
